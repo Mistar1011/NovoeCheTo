@@ -442,7 +442,6 @@ namespace HangarGame.Repair
 
             int[] leftOrder = ShuffledIndices(3);
             int[] rightOrder = ShuffledIndices(3);
-            // Guarantee at least one crossing so pairs are not all trivial straight lines
             if (leftOrder[0] == rightOrder[0] && leftOrder[1] == rightOrder[1] && leftOrder[2] == rightOrder[2])
             {
                 int shift = UnityEngine.Random.Range(1, 3);
@@ -632,7 +631,6 @@ namespace HangarGame.Repair
                 slotClk.onClick = () => OnPlateSlotClicked(slot, slotClk, slotId, targetPos, slotCol);
             }
 
-            // Place spare plates on a prominent front tray right behind the 3D rotation buttons
             Transform tableTop = transform.Find("Tabletop");
             Renderer topRend = tableTop != null ? tableTop.GetComponent<Renderer>() : null;
             float tableLocalY = topRend != null

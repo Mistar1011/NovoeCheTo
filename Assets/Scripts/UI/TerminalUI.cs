@@ -228,7 +228,6 @@ namespace HangarGame.UI
                 return;
             }
 
-            // Allow switching to another deployed mech (including Егерь) on the radar even when one is already selected.
             var nearby = dispatch.GetClosestMech(mapPos, 72f);
             if (nearby != null && (selected == null || nearby.id != selected.id || !selected.isDeployed))
             {

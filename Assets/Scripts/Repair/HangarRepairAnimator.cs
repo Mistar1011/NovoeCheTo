@@ -222,8 +222,6 @@ namespace HangarGame.Repair
             SampleState(part.anim, partState, pTo);
         }
 
-        // LeftArmLow02.fbx exports carry along -Z, while Hook 1 carries forward along +Z to the turntable.
-        // We decouple at shoulder using ArmConnecting (0..0.21) and then carry LeftArm with the hook tip along Hook 1's path.
         private IEnumerator PlayLeftArmRoutine(PartEntry part, Vector3 mechOffset, bool isDetach)
         {
             const float detachSlideFrac = 0.36f;
@@ -403,7 +401,6 @@ namespace HangarGame.Repair
         {
             if (slot == PartSlot.Head)
             {
-                // Trim to ~3s contact & lift window around head position (t=1.0 <-> 0.50).
                 hookState = isDetach ? "Disconnect_Head" : "Connect_Head";
                 hFrom = isDetach ? 1f : 0.50f;
                 hTo = isDetach ? 0.50f : 1f;
@@ -414,7 +411,6 @@ namespace HangarGame.Repair
             }
             else
             {
-                // Trim ~14s RightArm clips to ~3-4s detach/attach at shoulder.
                 hookState = isDetach ? "Disconnect_RightArm" : "Connect_RightArm";
                 hFrom = isDetach ? 0f : 0.64f;
                 hTo = isDetach ? 0.38f : 1f;

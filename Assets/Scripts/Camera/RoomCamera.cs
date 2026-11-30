@@ -48,7 +48,6 @@ namespace HangarGame.CameraControl
             var camData = GetComponent<UniversalAdditionalCameraData>();
             if (camData != null) camData.antialiasing = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
 
-            // Убираем CA только у рантайм-профиля, чтобы текст на боковых мониторах не двоился
             if (Application.isPlaying)
             {
                 foreach (var v in FindObjectsByType<Volume>(FindObjectsInactive.Include))

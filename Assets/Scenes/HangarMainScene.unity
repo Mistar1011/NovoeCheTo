@@ -847,7 +847,7 @@ GameObject:
   - component: {fileID: 77207693}
   - component: {fileID: 77207692}
   m_Layer: 0
-  m_Name: --- 04_MECH_ATLANT ---
+  m_Name: Mechs
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -6365,7 +6365,7 @@ GameObject:
   m_Component:
   - component: {fileID: 291984353}
   m_Layer: 0
-  m_Name: --- 05_JAEGER_FRAME ---
+  m_Name: JaegerFrame
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -9989,7 +9989,7 @@ GameObject:
   m_Component:
   - component: {fileID: 478514908}
   m_Layer: 0
-  m_Name: --- 07_DISPATCH_CONSOLE ---
+  m_Name: DispatchConsole
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -10618,7 +10618,7 @@ GameObject:
   m_Component:
   - component: {fileID: 546609324}
   m_Layer: 0
-  m_Name: --- 08_MINIMAL_HUD ---
+  m_Name: HUD
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -11961,7 +11961,7 @@ GameObject:
   - component: {fileID: 596299571}
   - component: {fileID: 596299572}
   m_Layer: 0
-  m_Name: --- 06_WORKBENCH ---
+  m_Name: Workbench
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -20969,50 +20969,6 @@ Transform:
   - {fileID: 1658945226}
   m_Father: {fileID: 542610325}
   m_LocalEulerAnglesHint: {x: -14.258843, y: -6.1264606, z: 23.207726}
---- !u!1 &1105437964
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 1105437965}
-  - component: {fileID: 1105437966}
-  m_Layer: 0
-  m_Name: _Bootstrap
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &1105437965
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1105437964}
-  serializedVersion: 2
-  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 0}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1105437966
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1105437964}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 88d6485a50b6d28438482d220ef043bd, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::HangarGame.Prototype.PrototypeSceneBuilder
 --- !u!1 &1107482818
 GameObject:
   m_ObjectHideFlags: 0
@@ -25692,7 +25648,7 @@ GameObject:
   - component: {fileID: 1370914332}
   - component: {fileID: 1370914331}
   m_Layer: 0
-  m_Name: --- 01_MANAGERS ---
+  m_Name: Managers
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -33567,7 +33523,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1821193423}
   m_Layer: 0
-  m_Name: --- 02_LIGHTING_AND_VFX ---
+  m_Name: Lighting
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -34064,7 +34020,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1849249740}
   m_Layer: 0
-  m_Name: --- 03_HANGAR_ROOM ---
+  m_Name: HangarRoom
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -34995,7 +34951,6 @@ GameObject:
   - component: {fileID: 1892024076}
   - component: {fileID: 1892024075}
   - component: {fileID: 1892024079}
-  - component: {fileID: 1892024080}
   m_Layer: 0
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -35162,18 +35117,6 @@ MonoBehaviour:
     m_VarianceClampScale: 0.9
     m_ContrastAdaptiveSharpening: 1
   m_Version: 2
---- !u!114 &1892024080
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1892024073}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 948f4100a11a5c24981795d21301da5c, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Unity.Postprocessing.Runtime::UnityEngine.Rendering.PostProcessing.PostProcessLayer
 --- !u!1 &1893261842
 GameObject:
   m_ObjectHideFlags: 0
@@ -48349,7 +48292,6 @@ GameObject:
 SceneRoots:
   m_ObjectHideFlags: 0
   m_Roots:
-  - {fileID: 1105437965}
   - {fileID: 1043772837}
   - {fileID: 1892024078}
   - {fileID: 1370914330}

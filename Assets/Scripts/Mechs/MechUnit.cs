@@ -301,7 +301,6 @@ namespace HangarGame.Mechs
 
             if (repairableCount == 0 || aliveCount == 0) return;
 
-            // Total durability points (0..100 per part) proportional to lost mech HP ratio.
             float remaining = (dmg / maxHp) * 100f * repairableCount;
             int startIdx = Random.Range(0, parts.Count);
 
