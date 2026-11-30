@@ -25635,7 +25635,7 @@ MonoBehaviour:
   sfx: {fileID: 1370914326}
   alarmLight: {fileID: 1370914332}
   raycaster: {fileID: 1892024075}
-  startingCredits: 5000
+  startingCredits: 220
   maxBaseHp: 100
 --- !u!4 &1370914330
 Transform:
