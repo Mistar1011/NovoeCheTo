@@ -18,17 +18,16 @@ namespace HangarGame.Repair
         public GameObject platePrefab;
 
         public string[] stageNames = { "Голова", "Левая рука", "Правая рука", "Щит", "Копьё" };
-        public int[] stageCredits = { 160, 210, 260, 330, 420 };
+        public int[] stageCredits = { 280, 380, 500, 660, 880 };
 
         [Header("Финал")]
-        [Tooltip("Если выключено — победа сразу после сборки 5/5. Включите галочку, чтобы вернуть финальный босс-файт с Егерем.")]
         public bool enableBossFight = false;
 
         public int CurrentStage { get; private set; }
         public int TotalStages => 5;
         public bool IsComplete => CurrentStage >= TotalStages;
 
-        [ContextMenu("Вкл/выкл босс-файт")]
+        [ContextMenu("босс-файт")]
         public void ToggleBossFight() => enableBossFight = !enableBossFight;
         public void SetBossFightEnabled(bool enabled) => enableBossFight = enabled;
 

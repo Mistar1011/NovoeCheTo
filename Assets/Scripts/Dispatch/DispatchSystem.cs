@@ -19,14 +19,14 @@ namespace HangarGame.Dispatch
 
         [Header("Волны")]
         public float firstEnemyDelay = 9f;
-        public float minSpawnInterval = 18f;
-        public float maxSpawnInterval = 27f;
-        public float workbenchTimerMultiplier = 0.55f;
-        public int maxActiveEnemies = 4;
+        public float minSpawnInterval = 21f;
+        public float maxSpawnInterval = 29f;
+        public float workbenchTimerMultiplier = 0.65f;
+        public int maxActiveEnemies = 5;
 
         [Header("Прорыв к базе")]
-        public int breachCreditsPenalty = 50;
-        public float breachBaseDamage = 25f;
+        public int breachCreditsPenalty = 45;
+        public float breachBaseDamage = 20f;
 
         [Header("Дистанция боя на радаре")]
         public float combatEngageRange = 185f;
@@ -113,13 +113,14 @@ namespace HangarGame.Dispatch
             spawnTimer -= tick;
             if (spawnTimer > 0f) return;
 
-            float paceScale = Mathf.Max(0.65f, 1f - enemyCounter * 0.035f);
+            float paceScale = Mathf.Max(0.70f, 1f - enemyCounter * 0.016f);
             spawnTimer = UnityEngine.Random.Range(minSpawnInterval, maxSpawnInterval) * paceScale;
 
             if (Enemies.Count >= maxActiveEnemies) return;
             SpawnEnemy();
 
-            if (enemyCounter >= 5 && Enemies.Count < maxActiveEnemies && UnityEngine.Random.value < 0.30f)
+            float pairChance = enemyCounter >= 14 ? 0.42f : (enemyCounter >= 7 ? 0.30f : 0f);
+            if (pairChance > 0f && Enemies.Count < maxActiveEnemies && UnityEngine.Random.value < pairChance)
                 SpawnEnemy();
         }
 
@@ -178,7 +179,7 @@ namespace HangarGame.Dispatch
         public void SpawnEnemy()
         {
             enemyCounter++;
-            int tier = Mathf.Min(4, (enemyCounter - 1) / 3);
+            int tier = Mathf.Min(5, (enemyCounter - 1) / 4);
             int typeIdx = UnityEngine.Random.Range(0, DamageTypes.Length);
             DamageType atk = DamageTypes[typeIdx];
             DamageType weak = DamageTypes[(typeIdx + 1) % DamageTypes.Length];
@@ -190,10 +191,10 @@ namespace HangarGame.Dispatch
                 position = new Vector2(UnityEngine.Random.Range(-420f, 420f), 240f),
                 attackType = atk,
                 weakAgainst = weak,
-                hp = UnityEngine.Random.Range(115f, 165f) + tier * 35f,
-                speed = UnityEngine.Random.Range(12f, 19f) + tier * 1.5f,
-                attackPower = UnityEngine.Random.Range(12f, 18f) + tier * 2.5f,
-                rewardCredits = UnityEngine.Random.Range(85, 120) + tier * 15
+                hp = UnityEngine.Random.Range(135f, 175f) + tier * 55f,
+                speed = UnityEngine.Random.Range(12f, 18f) + tier * 1.4f,
+                attackPower = UnityEngine.Random.Range(14f, 19f) + tier * 3.5f,
+                rewardCredits = UnityEngine.Random.Range(75, 100) + tier * 15
             };
             enemy.maxHp = enemy.hp;
 
@@ -271,7 +272,9 @@ namespace HangarGame.Dispatch
             {
                 if (mech == null || !mech.isDeployed) continue;
 
-                float drain = (mech.isShieldActive ? 6.5f : 1.8f) * Time.deltaTime;
+                bool hasUpgradedShield = mech.equippedLeftWeaponId != Armory.ArmoryCatalog.DefaultShieldId;
+                float shieldDrain = hasUpgradedShield ? 2.9f : 4.6f;
+                float drain = (mech.isShieldActive ? shieldDrain : 1.5f) * Time.deltaTime;
                 mech.currentEnergy = Mathf.Max(0f, mech.currentEnergy - drain);
                 if (mech.currentEnergy <= 0f)
                 {
@@ -313,15 +316,17 @@ namespace HangarGame.Dispatch
         private void Engage(MechUnit mech, EnemyDot enemy)
         {
             var right = mech.GetPartBySlot(PartSlot.RightArm);
-            float atkMult = right?.Data != null
-                ? (right.Data.attackType == enemy.weakAgainst ? 1.55f : 0.90f)
-                : 1f;
+            bool isStockWeapon = mech.equippedRightWeaponId == Armory.ArmoryCatalog.DefaultWeaponId;
+            bool isWeakHit = right?.Data != null && right.Data.attackType == enemy.weakAgainst;
+            float baseTypeMult = isWeakHit ? 1.80f : (isStockWeapon && enemy.maxHp > 200f ? 0.72f : 0.90f);
+            float armorPierceBonus = isStockWeapon ? 1.0f : 1.18f;
+            float atkMult = baseTypeMult * armorPierceBonus;
 
             var left = mech.GetPartBySlot(PartSlot.LeftArm);
-            float defMult = (left?.Data != null && left.Data.defenseType == enemy.attackType) ? 0.60f : 1f;
+            float defMult = (left?.Data != null && left.Data.defenseType == enemy.attackType) ? 0.52f : 1f;
 
             enemy.hp -= mech.attackPower * atkMult * Time.deltaTime;
-            mech.ApplyDamage(enemy.attackPower * 0.62f * defMult * Time.deltaTime);
+            mech.ApplyDamage(enemy.attackPower * 0.45f * defMult * Time.deltaTime);
 
             if (mech.currentHp <= 6f && !mech.isReturning)
             {

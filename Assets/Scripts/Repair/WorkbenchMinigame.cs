@@ -279,7 +279,7 @@ namespace HangarGame.Repair
                 }
             }
 
-            if (hit) return Mathf.Clamp(maxZ, -0.025f, 0.045f);
+            if (hit) return Mathf.Clamp(maxZ, -0.025f, 0.095f);
             return fallbackZ;
         }
 
@@ -299,7 +299,7 @@ namespace HangarGame.Repair
                 }
             }
 
-            return hit ? Mathf.Clamp(maxZ, -0.02f, 0.045f) : fallbackZ;
+            return hit ? Mathf.Clamp(maxZ, -0.02f, 0.095f) : fallbackZ;
         }
 
         private Vector2 ClampToArmorAtY(float targetX, float targetY, float edgeMargin)
@@ -469,8 +469,9 @@ namespace HangarGame.Repair
                     rXY.x = mid + half;
                 }
 
-                float zL = FrontSurfaceZAt(lXY.x, lXY.y, snapRad, 0.002f) + pinScale * 0.55f;
-                float zR = FrontSurfaceZAt(rXY.x, rXY.y, snapRad, 0.002f) + pinScale * 0.55f;
+                float rectFront = FrontSurfaceZInRect(panelW * 0.48f, panelH * 0.48f, 0f);
+                float zL = Mathf.Max(FrontSurfaceZAt(lXY.x, lXY.y, snapRad, 0.004f), rectFront * 0.85f) + pinScale * 0.95f;
+                float zR = Mathf.Max(FrontSurfaceZAt(rXY.x, rXY.y, snapRad, 0.004f), rectFront * 0.85f) + pinScale * 0.95f;
 
                 Vector3 lPos = new Vector3(lXY.x, lXY.y, zL);
                 Vector3 rPos = new Vector3(rXY.x, rXY.y, zR);
@@ -519,8 +520,14 @@ namespace HangarGame.Repair
             }
 
             Vector3 pL = leftPins[colorId], pR = rightPins[colorId];
-            float midFront = FrontSurfaceZAt((pL.x + pR.x) * 0.5f, (pL.y + pR.y) * 0.5f, pinScale * 2f, 0f);
-            float wireZ = Mathf.Max(Mathf.Max(pL.z, pR.z), midFront + pinScale * 0.45f);
+            float pathFront = float.NegativeInfinity;
+            for (int s = 0; s <= 4; s++)
+            {
+                float t = s / 4f;
+                float fz = FrontSurfaceZAt(Mathf.Lerp(pL.x, pR.x, t), Mathf.Lerp(pL.y, pR.y, t), pinScale * 2.2f, 0f);
+                if (fz > pathFront) pathFront = fz;
+            }
+            float wireZ = Mathf.Max(Mathf.Max(pL.z, pR.z), pathFront + pinScale * 0.70f) + 0.004f;
             Vector3 wL = new Vector3(pL.x, pL.y, wireZ);
             Vector3 wR = new Vector3(pR.x, pR.y, wireZ);
 

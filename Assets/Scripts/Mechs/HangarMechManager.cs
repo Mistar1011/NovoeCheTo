@@ -136,6 +136,8 @@ namespace HangarGame.Mechs
                 UpdatePodiumDisplay();
             }
 
+            GameManager.Instance?.workbench?.repairAnimator?.ResetAllToAttachedPose();
+
             if (HasBayMechs())
             {
                 UpdateForegroundHoloDisplay();

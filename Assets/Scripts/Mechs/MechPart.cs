@@ -401,13 +401,21 @@ namespace HangarGame.Mechs
             return unit == null || !unit.isDeployed;
         }
 
+        public int GetRepairCost()
+        {
+            if (data == null || data.repairCredits <= 0) return 0;
+            float damageFrac = Mathf.Clamp(1f - DurabilityPercent, 0.35f, 1f);
+            return Mathf.Max(8, Mathf.RoundToInt(data.repairCredits * damageFrac));
+        }
+
         public string GetPrompt()
         {
             string title = data != null ? data.partName : gameObject.name;
             int hpPct = Mathf.RoundToInt(DurabilityPercent * 100f);
 
             if (!IsDamaged) return $"{title} — {hpPct}%";
-            if (data != null && data.repairCredits > 0) return $"{title} ({hpPct}%) — Чинить: {data.repairCredits} кр";
+            int cost = GetRepairCost();
+            if (cost > 0) return $"{title} ({hpPct}%) — Чинить: {cost} кр";
             return $"{title} ({hpPct}%) — Чинить";
         }
 

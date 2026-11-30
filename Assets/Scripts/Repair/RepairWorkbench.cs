@@ -117,7 +117,7 @@ namespace HangarGame.Repair
         {
             if (HasItem || part == null || !part.IsRepairableSlot || !part.IsDamaged) return;
 
-            int cost = part.Data != null ? Mathf.Max(0, part.Data.repairCredits) : 0;
+            int cost = part.GetRepairCost();
             if (cost > 0 && (game == null || !game.TrySpend(cost)))
             {
                 game?.PlaySfx(Sfx.Error);

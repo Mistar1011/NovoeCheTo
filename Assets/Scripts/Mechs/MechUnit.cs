@@ -210,7 +210,8 @@ namespace HangarGame.Mechs
             EnsureBaseStats();
             float prevRatio = maxHp > 0f ? Mathf.Clamp01(currentHp / maxHp) : 1f;
 
-            float hpBonus = leftWeapon != null ? leftWeapon.bonusMaxHp : 0f;
+            float hpBonus = (leftWeapon != null ? leftWeapon.bonusMaxHp : 0f)
+                          + (rightWeapon != null ? rightWeapon.bonusMaxHp : 0f);
             float atkBonus = (rightWeapon != null ? rightWeapon.bonusAttack : 0f)
                            + (leftWeapon != null ? leftWeapon.bonusAttack : 0f);
 
@@ -240,6 +241,7 @@ namespace HangarGame.Mechs
                 {
                     rightPart.Data.attackType = rightWeapon.damageType;
                     rightPart.Data.attackPower = 30f + rightWeapon.bonusAttack;
+                    rightPart.Data.defensePower = 5f + rightWeapon.bonusDefense;
                     rightPart.MountWeaponVisual(rightWeapon, rightPrefab);
                 }
                 if (bayVisualRoot != null)

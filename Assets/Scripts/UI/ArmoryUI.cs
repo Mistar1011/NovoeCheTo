@@ -326,6 +326,8 @@ namespace HangarGame.UI
             if (def.bonusAttack > 0f) stats += $"+{def.bonusAttack:F0} урон  •  ";
             if (def.bonusDefense > 0f) stats += $"+{def.bonusDefense:F0} броня  •  ";
             if (def.bonusMaxHp > 0f) stats += $"+{def.bonusMaxHp:F0} ХП  •  ";
+            if (def.costCredits > 0)
+                stats += def.slot == ArmorySlot.RightArm ? "+18% пробитие  •  " : "-35% э/щ  •  ";
             stats += def.damageType.ToRu();
 
             UIBuilder.Label(row.transform, "Stats", stats, new Vector2(0f, 0.5f), new Vector2(198f, -24f), new Vector2(352f, 46f), 22, UITheme.TextMuted, cachedFont, FontStyle.Normal, TextAnchor.MiddleLeft);

@@ -36,6 +36,7 @@ namespace HangarGame.UI
         public GameObject victoryPanel;
         public Text txtVicTitle;
         public Text txtVicSub;
+        public Image imgEndArtwork;
         public Button btnRestart;
 
         private string lastPrompt;
@@ -315,15 +316,90 @@ namespace HangarGame.UI
             return "Надя [Радио]: Всё рассказала. Сообщу, когда враги подойдут к базе! (M — пропустить)";
         }
 
-        private void ShowVictory() => ShowEndPanel("Победа! Кайдзю повержен", !string.IsNullOrEmpty(game?.EndGameReason) ? game.EndGameReason : "Егерь и база выстояли.");
-        private void ShowDefeat() => ShowEndPanel("Поражение", !string.IsNullOrEmpty(game?.EndGameReason) ? game.EndGameReason : "Противник прорвал периметр обороны.");
+        private void ShowVictory()
+        {
+            string title = jaeger != null && !jaeger.enableBossFight
+                ? "Победа! Проект «Егерь» завершён"
+                : "Победа! Кайдзю повержен";
+            string sub = !string.IsNullOrEmpty(game?.EndGameReason) ? game.EndGameReason : "Егерь и база выстояли.";
+            ShowEndPanel(title, sub, Resources.Load<Sprite>("UI/EndWin"), UITheme.AccentGreen);
+        }
 
-        private void ShowEndPanel(string title, string sub)
+        private void ShowDefeat()
+        {
+            string sub = !string.IsNullOrEmpty(game?.EndGameReason) ? game.EndGameReason : "Противник прорвал периметр обороны.";
+            ShowEndPanel("Поражение", sub, Resources.Load<Sprite>("UI/EndHurt2"), UITheme.AccentRed);
+        }
+
+        private void ShowEndPanel(string title, string sub, Sprite artwork, Color accentColor)
         {
             if (victoryPanel == null) return;
             victoryPanel.SetActive(true);
-            if (txtVicTitle != null) txtVicTitle.text = title;
-            if (txtVicSub != null) txtVicSub.text = sub;
+
+            if (victoryPanel.transform is RectTransform vrt)
+            {
+                vrt.sizeDelta = new Vector2(780f, 560f);
+                vrt.anchoredPosition = Vector2.zero;
+            }
+
+            if (imgEndArtwork == null)
+            {
+                var found = victoryPanel.transform.Find("Img_EndArt")?.GetComponent<Image>();
+                if (found != null)
+                {
+                    imgEndArtwork = found;
+                }
+                else
+                {
+                    var artGo = new GameObject("Img_EndArt");
+                    artGo.transform.SetParent(victoryPanel.transform, false);
+                    imgEndArtwork = artGo.AddComponent<Image>();
+                    imgEndArtwork.raycastTarget = false;
+                }
+            }
+
+            if (imgEndArtwork != null)
+            {
+                imgEndArtwork.sprite = artwork;
+                imgEndArtwork.preserveAspect = true;
+                imgEndArtwork.color = Color.white;
+                imgEndArtwork.gameObject.SetActive(artwork != null);
+                var rt = imgEndArtwork.rectTransform;
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = new Vector2(0f, 16f);
+                rt.sizeDelta = new Vector2(700f, 330f);
+            }
+
+            if (txtVicTitle != null)
+            {
+                txtVicTitle.text = title;
+                txtVicTitle.color = accentColor;
+                var rt = txtVicTitle.rectTransform;
+                rt.anchorMin = new Vector2(0.5f, 1f);
+                rt.anchorMax = new Vector2(0.5f, 1f);
+                rt.anchoredPosition = new Vector2(0f, -44f);
+                rt.sizeDelta = new Vector2(720f, 48f);
+            }
+
+            if (txtVicSub != null)
+            {
+                txtVicSub.text = sub;
+                var rt = txtVicSub.rectTransform;
+                rt.anchorMin = new Vector2(0.5f, 0f);
+                rt.anchorMax = new Vector2(0.5f, 0f);
+                rt.anchoredPosition = new Vector2(0f, 108f);
+                rt.sizeDelta = new Vector2(720f, 44f);
+            }
+
+            if (btnRestart != null)
+            {
+                var rt = btnRestart.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0f);
+                rt.anchorMax = new Vector2(0.5f, 0f);
+                rt.anchoredPosition = new Vector2(0f, 48f);
+                rt.sizeDelta = new Vector2(240f, 48f);
+            }
         }
     }
 }

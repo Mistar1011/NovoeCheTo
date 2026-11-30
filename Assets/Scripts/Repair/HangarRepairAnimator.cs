@@ -12,15 +12,17 @@ namespace HangarGame.Repair
         public Animator hookAnimator;
 
         [Header("Тайминги")]
-        [Min(0.2f)] public float detachDuration = 3.2f;
-        [Min(0.2f)] public float attachDuration = 3.0f;
-        [Min(0f)] public float detachCameraDelay = 3.2f;
-        [Min(0f)] public float attachCameraLeadDelay = 0.4f;
+        [Min(0.2f)] public float detachDuration = 2.8f;
+        [Min(0.2f)] public float attachDuration = 2.5f;
+        [Min(0f)] public float detachCameraDelay = 2.75f;
+        [Min(0f)] public float attachCameraLeadDelay = 0.25f;
 
         private struct PartEntry
         {
             public Animator anim;
             public Vector3 restLocalPos;
+            public Quaternion restLocalRot;
+            public Vector3 restLocalScale;
         }
 
         private struct BayMechAnimSet
@@ -129,7 +131,9 @@ namespace HangarGame.Repair
             return new PartEntry
             {
                 anim = EnsureAnimator(child.gameObject, ctrl),
-                restLocalPos = child.localPosition
+                restLocalPos = child.localPosition,
+                restLocalRot = child.localRotation,
+                restLocalScale = child.localScale
             };
         }
 
@@ -146,8 +150,7 @@ namespace HangarGame.Repair
         {
             if (!IsSupportedSlot(slot)) return 0f;
             ResolveSceneAnimators();
-
-            if (animTrackRoutine != null) StopCoroutine(animTrackRoutine);
+            ResetAllToAttachedPose();
 
             PartEntry part = GetPartEntry(mechIndex, slot);
             Vector3 mechOffset = GetMechDeltaOffset(mechIndex, slot);
@@ -164,14 +167,10 @@ namespace HangarGame.Repair
         {
             if (!IsSupportedSlot(slot)) return;
             ResolveSceneAnimators();
-
-            if (animTrackRoutine != null) StopCoroutine(animTrackRoutine);
+            ResetAllToAttachedPose();
 
             if (!gameObject.activeInHierarchy)
-            {
-                ResetAllToAttachedPose();
                 return;
-            }
 
             PartEntry part = GetPartEntry(mechIndex, slot);
             Vector3 mechOffset = GetMechDeltaOffset(mechIndex, slot);
@@ -230,6 +229,8 @@ namespace HangarGame.Repair
             const float detachSlideFrac = 0.36f;
             const float attachSlideStart = 0.64f;
             const float armSlideEndT = 0.21f;
+            const float detachClipEnd = 0.42f;
+            const float attachClipStart = 0.58f;
 
             string hookState = isDetach ? "Disconnect_LeftArm" : "Connect_LeftArm";
             float grabHookT = isDetach ? detachSlideFrac : attachSlideStart;
@@ -243,21 +244,24 @@ namespace HangarGame.Repair
 
             while (elapsed < dur && hookAnimator != null && hookAnimator.gameObject.activeInHierarchy)
             {
-                float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / dur));
-                SampleLeftArmFrame(part, hookState, k, isDetach, detachSlideFrac, attachSlideStart, armSlideEndT, mechOffset, grabTipWorld);
+                float progress = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(elapsed / dur));
+                float clipT = isDetach ? Mathf.Lerp(0f, detachClipEnd, progress) : Mathf.Lerp(attachClipStart, 1f, progress);
+                float offWeight = EvalBellWeight(progress, isDetach ? (detachSlideFrac / detachClipEnd) : ((attachSlideStart - attachClipStart) / (1f - attachClipStart)));
+                SampleLeftArmFrame(part, hookState, clipT, offWeight, isDetach, detachSlideFrac, attachSlideStart, armSlideEndT, mechOffset, grabTipWorld);
                 elapsed += Time.deltaTime;
                 yield return null;
             }
 
-            SampleLeftArmFrame(part, hookState, 1f, isDetach, detachSlideFrac, attachSlideStart, armSlideEndT, mechOffset, grabTipWorld);
+            float endClipT = isDetach ? detachClipEnd : 1f;
+            float endWeight = EvalBellWeight(1f, isDetach ? (detachSlideFrac / detachClipEnd) : ((attachSlideStart - attachClipStart) / (1f - attachClipStart)));
+            SampleLeftArmFrame(part, hookState, endClipT, endWeight, isDetach, detachSlideFrac, attachSlideStart, armSlideEndT, mechOffset, grabTipWorld);
         }
 
         private void SampleLeftArmFrame(
-            PartEntry part, string hookState, float k, bool isDetach,
+            PartEntry part, string hookState, float k, float offWeight, bool isDetach,
             float detachSlideFrac, float attachSlideStart, float armSlideEndT,
             Vector3 mechOffset, Vector3 grabTipWorld)
         {
-            float offWeight = EvalBellWeight(k, isDetach ? detachSlideFrac : attachSlideStart);
             ApplyHookOffset(mechOffset * offWeight);
             SampleState(hookAnimator, hookState, k);
 
@@ -306,7 +310,11 @@ namespace HangarGame.Repair
             }
 
             ApplyHookOffset(Vector3.zero);
-            SampleState(hookAnimator, "Disconnect_RightArm", 0f);
+            if (hookAnimator != null && hookAnimator.gameObject.activeInHierarchy)
+            {
+                hookAnimator.Rebind();
+                SampleState(hookAnimator, "Disconnect_RightArm", 0f);
+            }
 
             foreach (var set in bayAnimators.Values)
             {
@@ -319,8 +327,18 @@ namespace HangarGame.Repair
         private static void ResetPart(PartEntry entry)
         {
             if (entry.anim == null) return;
-            entry.anim.transform.localPosition = entry.restLocalPos;
-            SetIdle(entry.anim);
+            Transform t = entry.anim.transform;
+            t.localPosition = entry.restLocalPos;
+            if (entry.restLocalScale != Vector3.zero)
+            {
+                t.localRotation = entry.restLocalRot;
+                t.localScale = entry.restLocalScale;
+            }
+            if (entry.anim.gameObject.activeInHierarchy)
+            {
+                entry.anim.Rebind();
+                SetIdle(entry.anim);
+            }
         }
 
         private PartEntry GetPartEntry(int mechIndex, PartSlot slot)
@@ -385,24 +403,25 @@ namespace HangarGame.Repair
         {
             if (slot == PartSlot.Head)
             {
-                // In Hook 1.fbx both Head clips run from turntable (t=0) -> head (t=0.7) -> truss (t=1).
+                // Trim to ~3s contact & lift window around head position (t=1.0 <-> 0.50).
                 hookState = isDetach ? "Disconnect_Head" : "Connect_Head";
-                hFrom = isDetach ? 1f : 0f;
-                hTo = isDetach ? 0f : 1f;
+                hFrom = isDetach ? 1f : 0.50f;
+                hTo = isDetach ? 0.50f : 1f;
                 partState = isDetach ? "Disconnect" : "Connect";
-                pFrom = 0f;
-                pTo = 1f;
-                peakOffsetT = isDetach ? 0.30f : 0.70f;
+                pFrom = isDetach ? 0f : 0.50f;
+                pTo = isDetach ? 0.50f : 1f;
+                peakOffsetT = isDetach ? 0.60f : 0.40f;
             }
             else
             {
+                // Trim ~14s RightArm clips to ~3-4s detach/attach at shoulder.
                 hookState = isDetach ? "Disconnect_RightArm" : "Connect_RightArm";
-                hFrom = 0f;
-                hTo = 1f;
+                hFrom = isDetach ? 0f : 0.64f;
+                hTo = isDetach ? 0.38f : 1f;
                 partState = isDetach ? "Disconnect" : "Connect";
-                pFrom = 0f;
-                pTo = 1f;
-                peakOffsetT = isDetach ? 0.40f : 0.65f;
+                pFrom = isDetach ? 0f : 0.64f;
+                pTo = isDetach ? 0.38f : 1f;
+                peakOffsetT = isDetach ? 0.62f : 0.36f;
             }
         }
 
