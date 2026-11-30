@@ -13,7 +13,6 @@ namespace HangarGame.Armory
         public ArmorySlot slot;
         public DamageType damageType;
         public int costCredits;
-        public int costAlloy;
         public float bonusAttack;
         public float bonusDefense;
         public float bonusMaxHp;
@@ -40,7 +39,6 @@ namespace HangarGame.Armory
                     slot = ArmorySlot.RightArm,
                     damageType = DamageType.Physical,
                     costCredits = 0,
-                    costAlloy = 0,
                     bonusAttack = 0f,
                     bonusDefense = 0f,
                     hasCustomVisual = false,
@@ -53,7 +51,6 @@ namespace HangarGame.Armory
                     slot = ArmorySlot.RightArm,
                     damageType = DamageType.Plasma,
                     costCredits = 170,
-                    costAlloy = 65,
                     bonusAttack = 16f,
                     bonusDefense = 0f,
                     hasCustomVisual = true,
@@ -67,7 +64,6 @@ namespace HangarGame.Armory
                     slot = ArmorySlot.RightArm,
                     damageType = DamageType.Thermal,
                     costCredits = 260,
-                    costAlloy = 100,
                     bonusAttack = 26f,
                     bonusDefense = 5f,
                     hasCustomVisual = true,
@@ -82,7 +78,6 @@ namespace HangarGame.Armory
                     slot = ArmorySlot.LeftArm,
                     damageType = DamageType.Physical,
                     costCredits = 0,
-                    costAlloy = 0,
                     bonusAttack = 0f,
                     bonusDefense = 0f,
                     bonusMaxHp = 0f,
@@ -96,7 +91,6 @@ namespace HangarGame.Armory
                     slot = ArmorySlot.LeftArm,
                     damageType = DamageType.Plasma,
                     costCredits = 150,
-                    costAlloy = 55,
                     bonusAttack = 0f,
                     bonusDefense = 30f,
                     bonusMaxHp = 20f,
@@ -111,7 +105,6 @@ namespace HangarGame.Armory
                     slot = ArmorySlot.LeftArm,
                     damageType = DamageType.Physical,
                     costCredits = 240,
-                    costAlloy = 95,
                     bonusAttack = 6f,
                     bonusDefense = 55f,
                     bonusMaxHp = 40f,

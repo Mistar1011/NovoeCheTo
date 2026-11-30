@@ -21,7 +21,6 @@ namespace HangarGame.Mechs
         public float maxHp = 100f;
         public Vector2 battlefieldPos;
         public Vector2 targetPos;
-        public bool hasTarget;
         public float attackPower = 25f;
         public float moveSpeed = 65f;
 
@@ -253,7 +252,6 @@ namespace HangarGame.Mechs
             isDeployed = deployed;
             battlefieldPos = startPos;
             targetPos = startPos;
-            hasTarget = false;
 
             if (!deployed)
             {
@@ -270,6 +268,7 @@ namespace HangarGame.Mechs
 
         public void ApplyDamage(float dmg)
         {
+            EnsurePartsLoaded();
             float armorMitigation = Mathf.Clamp01(TotalDefense / 260f) * 0.35f;
             dmg *= (1f - armorMitigation);
 
@@ -281,16 +280,40 @@ namespace HangarGame.Mechs
             }
 
             currentHp = Mathf.Max(0f, currentHp - dmg);
+            DistributeDamageToParts(dmg);
+        }
+
+        private void DistributeDamageToParts(float dmg)
+        {
+            if (dmg <= 0f || maxHp <= 0f) return;
 
             int repairableCount = 0;
-            foreach (var p in parts)
-                if (p != null && p.IsRepairableSlot) repairableCount++;
-
-            float perPartDmg = (dmg * 0.65f) / Mathf.Max(1, repairableCount);
-            foreach (var p in parts)
+            int aliveCount = 0;
+            for (int i = 0; i < parts.Count; i++)
             {
-                if (p != null && p.IsRepairableSlot)
-                    p.Damage(perPartDmg);
+                var p = parts[i];
+                if (p == null || !p.IsRepairableSlot) continue;
+                repairableCount++;
+                if (p.DurabilityPercent > 0f) aliveCount++;
+            }
+
+            if (repairableCount == 0 || aliveCount == 0) return;
+
+            // Total durability points (0..100 per part) proportional to lost mech HP ratio.
+            float remaining = (dmg / maxHp) * 100f * repairableCount;
+            int startIdx = Random.Range(0, parts.Count);
+
+            for (int pass = 0; pass < 2 && remaining > 0.0001f; pass++)
+            {
+                float share = pass == 0 ? remaining / aliveCount : remaining;
+                for (int offset = 0; offset < parts.Count && remaining > 0.0001f; offset++)
+                {
+                    var p = parts[(startIdx + offset) % parts.Count];
+                    if (p == null || !p.IsRepairableSlot || p.DurabilityPercent <= 0f) continue;
+
+                    float dealt = p.Damage(pass == 0 ? share : remaining);
+                    remaining -= dealt;
+                }
             }
         }
 

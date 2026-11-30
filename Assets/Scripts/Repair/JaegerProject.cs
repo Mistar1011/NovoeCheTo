@@ -17,7 +17,6 @@ namespace HangarGame.Repair
 
         public string[] stageNames = { "Голова", "Левая рука", "Правая рука", "Щит", "Копьё" };
         public int[] stageCredits = { 160, 210, 260, 330, 420 };
-        public int[] stageAlloy = { 70, 95, 120, 150, 190 };
 
         public int CurrentStage { get; private set; }
         public int TotalStages => 5;
@@ -39,7 +38,6 @@ namespace HangarGame.Repair
 
         public string GetStageName(int idx) => (stageNames != null && idx >= 0 && idx < stageNames.Length) ? stageNames[idx] : $"Этап {idx + 1}";
         public int GetStageCredits(int idx) => (stageCredits != null && idx >= 0 && idx < stageCredits.Length) ? stageCredits[idx] : 0;
-        public int GetStageAlloy(int idx) => (stageAlloy != null && idx >= 0 && idx < stageAlloy.Length) ? stageAlloy[idx] : 0;
 
         public void RefreshVisualStages()
         {
@@ -54,13 +52,13 @@ namespace HangarGame.Repair
                 && workbench != null
                 && !workbench.HasItem
                 && game != null
-                && game.CanAfford(stageCredits[CurrentStage], stageAlloy[CurrentStage]);
+                && game.CanAfford(stageCredits[CurrentStage]);
         }
 
         public void StartNextStage()
         {
             if (!CanStartNext()) return;
-            if (!game.TrySpend(stageCredits[CurrentStage], stageAlloy[CurrentStage])) return;
+            if (!game.TrySpend(stageCredits[CurrentStage])) return;
 
             if (platePrefab != null && workbench != null)
                 workbench.platePrefab = platePrefab;

@@ -21,6 +21,16 @@ namespace HangarGame.UI
             public Text info;
         }
 
+        private class ItemRowView
+        {
+            public GameObject root;
+            public WeaponDefinition def;
+            public Image bg;
+            public Button btn;
+            public Image btnBg;
+            public Text btnText;
+        }
+
         [Header("Ссылки")]
         public GameManager game;
         public HangarMechManager hangar;
@@ -44,9 +54,12 @@ namespace HangarGame.UI
         public Transform itemsContainer;
 
         private ArmorySlot activeSlot = ArmorySlot.RightArm;
+        private ArmorySlot? builtSlot;
         private bool isSelectingMech = true;
+        private bool hasStarted;
         private Font cachedFont;
-        private readonly List<GameObject> spawnedRows = new List<GameObject>();
+        private readonly List<ItemRowView> spawnedRows = new List<ItemRowView>();
+        private GameObject repairHintObj;
 
         private void Awake()
         {
@@ -60,7 +73,7 @@ namespace HangarGame.UI
             if (btnFocusMonitor != null)
             {
                 btnFocusMonitor.onClick.RemoveAllListeners();
-                btnFocusMonitor.onClick.AddListener(() => { roomCamera?.ToggleArmoryFocus(); Refresh(); });
+                btnFocusMonitor.onClick.AddListener(() => { roomCamera?.ToggleArmoryFocus(); RefreshFocusButton(); });
             }
             if (btnBackToMechs != null)
             {
@@ -88,8 +101,17 @@ namespace HangarGame.UI
             }
         }
 
-        private void Start() => HookEvents(true);
-        private void OnEnable() => HookEvents(true);
+        private void Start()
+        {
+            hasStarted = true;
+            HookEvents(true);
+        }
+
+        private void OnEnable()
+        {
+            if (hasStarted) HookEvents(true);
+        }
+
         private void OnDisable() => HookEvents(false);
 
         private void HookEvents(bool subscribe)
@@ -97,12 +119,7 @@ namespace HangarGame.UI
             if (game != null)
             {
                 game.OnResourcesChanged -= OnResourcesChanged;
-                game.OnViewChanged -= OnViewChanged;
-                if (subscribe)
-                {
-                    game.OnResourcesChanged += OnResourcesChanged;
-                    game.OnViewChanged += OnViewChanged;
-                }
+                if (subscribe) game.OnResourcesChanged += OnResourcesChanged;
             }
 
             if (hangar != null)
@@ -126,8 +143,7 @@ namespace HangarGame.UI
             if (subscribe) Refresh();
         }
 
-        private void OnResourcesChanged(int c, int a) => Refresh();
-        private void OnViewChanged(RoomView view) => Refresh();
+        private void OnResourcesChanged(int credits) => Refresh();
         private void OnMechSwitched(int idx) => Refresh();
         private void OnFocusChanged(bool focused) => RefreshFocusButton();
 
@@ -149,6 +165,7 @@ namespace HangarGame.UI
 
         public void SwitchSlotTab(ArmorySlot slot)
         {
+            if (activeSlot == slot) return;
             activeSlot = slot;
             game?.PlaySfx(Sfx.Click);
             if (txtFeedback != null) txtFeedback.text = "";
@@ -158,7 +175,7 @@ namespace HangarGame.UI
         public void Refresh()
         {
             if (txtResources != null && game != null)
-                txtResources.text = $"Кредиты: {game.Credits}   •   Сплав: {game.Alloy}";
+                txtResources.text = $"Кредиты: {game.Credits}";
 
             RefreshFocusButton();
 
@@ -239,23 +256,37 @@ namespace HangarGame.UI
                 if (img != null) img.color = activeSlot == ArmorySlot.LeftArm ? UITheme.AccentTeal : UITheme.BgCard;
             }
 
-            ClearRows();
             if (itemsContainer == null || armory == null) return;
+
+            if (builtSlot != activeSlot || spawnedRows.Count == 0)
+                RebuildRowsForActiveSlot();
+
+            for (int i = 0; i < spawnedRows.Count; i++)
+                UpdateItemRow(spawnedRows[i], mech);
+
+            if (repairHintObj != null)
+                repairHintObj.SetActive(mech != null && mech.HasMissingOrDetachedParts());
+        }
+
+        private void RebuildRowsForActiveSlot()
+        {
+            ClearRows();
             cachedFont ??= UIBuilder.GetFont(26);
+            builtSlot = activeSlot;
 
             foreach (var def in armory.Catalog)
-                if (def.slot == activeSlot) CreateItemRow(def, mech);
-
-            if (mech != null && mech.HasMissingOrDetachedParts())
             {
-                var hintBtn = UIBuilder.Button(itemsContainer, "Btn_GoHangarRepair", "Модуль повреждён — перейти в ангар", Vector2.one * 0.5f, Vector2.zero, new Vector2(596f, 64f), UITheme.AccentAmber, null, 22, cachedFont);
-                hintBtn.onClick.AddListener(() =>
-                {
-                    game?.PlaySfx(Sfx.Click);
-                    game?.SwitchView(RoomView.Hangar);
-                });
-                spawnedRows.Add(hintBtn.gameObject);
+                if (def.slot == activeSlot)
+                    CreateItemRow(def);
             }
+
+            var hintBtn = UIBuilder.Button(itemsContainer, "Btn_GoHangarRepair", "Модуль повреждён — перейти в ангар", Vector2.one * 0.5f, Vector2.zero, new Vector2(596f, 64f), UITheme.AccentAmber, null, 22, cachedFont);
+            hintBtn.onClick.AddListener(() =>
+            {
+                game?.PlaySfx(Sfx.Click);
+                game?.SwitchView(RoomView.Hangar);
+            });
+            repairHintObj = hintBtn.gameObject;
 
             if (itemsContainer is RectTransform rt)
                 LayoutRebuilder.ForceRebuildLayoutImmediate(rt);
@@ -263,26 +294,28 @@ namespace HangarGame.UI
 
         private void ClearRows()
         {
-            foreach (var go in spawnedRows)
+            foreach (var row in spawnedRows)
             {
-                if (go == null) continue;
-                go.transform.SetParent(null, false);
-                ModelUtils.DestroySafe(go);
+                if (row?.root == null) continue;
+                row.root.transform.SetParent(null, false);
+                ModelUtils.DestroySafe(row.root);
             }
             spawnedRows.Clear();
+
+            if (repairHintObj != null)
+            {
+                repairHintObj.transform.SetParent(null, false);
+                ModelUtils.DestroySafe(repairHintObj);
+                repairHintObj = null;
+            }
+            builtSlot = null;
         }
 
-        private void CreateItemRow(WeaponDefinition def, MechUnit mech)
+        private void CreateItemRow(WeaponDefinition def)
         {
-            bool owned = armory.IsOwned(def.id);
-            bool equipped = armory.IsEquipped(mech, def.id);
-            bool canAfford = game != null && game.CanAfford(def.costCredits, def.costAlloy);
-            bool mechBusy = mech != null && mech.isDeployed;
-
-            Color bgCol = equipped ? UITheme.BgCardActive : UITheme.BgCard;
-            GameObject row = UIBuilder.Panel(itemsContainer, $"Item_{def.id}", Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, new Vector2(596f, 148f), bgCol);
-            row.GetComponent<Image>().raycastTarget = false;
-            spawnedRows.Add(row);
+            GameObject row = UIBuilder.Panel(itemsContainer, $"Item_{def.id}", Vector2.one * 0.5f, Vector2.one * 0.5f, Vector2.zero, new Vector2(596f, 148f), UITheme.BgCard);
+            var bg = row.GetComponent<Image>();
+            bg.raycastTarget = false;
 
             GameObject bar = UIBuilder.Panel(row.transform, "Accent", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(8f, 0f), new Vector2(8f, 128f), def.accentColor);
             bar.GetComponent<Image>().raycastTarget = false;
@@ -297,16 +330,21 @@ namespace HangarGame.UI
 
             UIBuilder.Label(row.transform, "Stats", stats, new Vector2(0f, 0.5f), new Vector2(198f, -24f), new Vector2(352f, 46f), 22, UITheme.TextMuted, cachedFont, FontStyle.Normal, TextAnchor.MiddleLeft);
 
-            string btnLabel = equipped ? "Надето" : (owned ? "Надеть" : $"{def.costCredits} кр / {def.costAlloy} м");
-            Color btnCol = equipped ? UITheme.AccentGreen
-                : (mechBusy ? UITheme.BgRecessed
-                : (owned ? UITheme.AccentTeal
-                : (canAfford ? UITheme.AccentAmber : UITheme.BgRecessed)));
+            Button btn = UIBuilder.Button(row.transform, "Btn_Action", "", new Vector2(1f, 0.5f), new Vector2(-106f, 0f), new Vector2(190f, 66f), UITheme.BgRecessed, null, 22, cachedFont);
+            var rowView = new ItemRowView
+            {
+                root = row,
+                def = def,
+                bg = bg,
+                btn = btn,
+                btnBg = btn.GetComponent<Image>(),
+                btnText = btn.GetComponentInChildren<Text>()
+            };
 
-            Button btn = UIBuilder.Button(row.transform, "Btn_Action", btnLabel, new Vector2(1f, 0.5f), new Vector2(-106f, 0f), new Vector2(190f, 66f), btnCol, null, 22, cachedFont);
-            btn.interactable = !equipped && !mechBusy && (owned || canAfford);
             btn.onClick.AddListener(() =>
             {
+                var currentMech = hangar?.CurrentMech;
+                bool mechBusy = currentMech != null && currentMech.isDeployed;
                 if (armory.TryBuyOrEquip(def.id))
                 {
                     if (txtFeedback != null)
@@ -319,9 +357,39 @@ namespace HangarGame.UI
                 else if (txtFeedback != null)
                 {
                     txtFeedback.color = UITheme.AccentRed;
-                    txtFeedback.text = mechBusy ? "Робот в бою" : "Недостаточно ресурсов";
+                    txtFeedback.text = mechBusy ? "Робот в бою" : "Недостаточно кредитов";
                 }
             });
+
+            spawnedRows.Add(rowView);
+        }
+
+        private void UpdateItemRow(ItemRowView row, MechUnit mech)
+        {
+            if (row == null || row.def == null) return;
+            WeaponDefinition def = row.def;
+
+            bool owned = armory.IsOwned(def.id);
+            bool equipped = armory.IsEquipped(mech, def.id);
+            bool canAfford = game != null && game.CanAfford(def.costCredits);
+            bool mechBusy = mech != null && mech.isDeployed;
+
+            if (row.bg != null)
+                row.bg.color = equipped ? UITheme.BgCardActive : UITheme.BgCard;
+
+            if (row.btnText != null)
+                row.btnText.text = equipped ? "Надето" : (owned ? "Надеть" : $"{def.costCredits} кр");
+
+            if (row.btnBg != null)
+            {
+                row.btnBg.color = equipped ? UITheme.AccentGreen
+                    : (mechBusy ? UITheme.BgRecessed
+                    : (owned ? UITheme.AccentTeal
+                    : (canAfford ? UITheme.AccentAmber : UITheme.BgRecessed)));
+            }
+
+            if (row.btn != null)
+                row.btn.interactable = !equipped && !mechBusy && (owned || canAfford);
         }
     }
 }

@@ -39,6 +39,16 @@ namespace HangarGame.UI
         public Button btnRestart;
 
         private string lastPrompt;
+        private string overridePrompt;
+        private float overridePromptTimer;
+        private bool hasStarted;
+
+        private int cachedMechIdx = -1;
+        private int cachedMechCount = -1;
+        private int cachedHp = -1;
+        private int cachedEnergy = -1;
+        private bool cachedDeployed;
+        private bool cachedFullEnergy;
 
         private void Awake()
         {
@@ -53,12 +63,21 @@ namespace HangarGame.UI
             if (btnTurnRight != null) { btnTurnRight.onClick.RemoveAllListeners(); btnTurnRight.onClick.AddListener(() => roomCamera?.TurnRight()); }
             if (btnPrevMech != null) { btnPrevMech.onClick.RemoveAllListeners(); btnPrevMech.onClick.AddListener(() => { game?.PlaySfx(Sfx.Click); hangar?.PrevMech(); }); }
             if (btnNextMech != null) { btnNextMech.onClick.RemoveAllListeners(); btnNextMech.onClick.AddListener(() => { game?.PlaySfx(Sfx.Click); hangar?.NextMech(); }); }
-            if (btnRechargeBattery != null) { btnRechargeBattery.onClick.RemoveAllListeners(); btnRechargeBattery.onClick.AddListener(() => { hangar?.RechargeCurrentMech(); UpdateMechInfo(); }); }
+            if (btnRechargeBattery != null) { btnRechargeBattery.onClick.RemoveAllListeners(); btnRechargeBattery.onClick.AddListener(() => { hangar?.RechargeCurrentMech(); UpdateMechInfo(true); }); }
             if (btnRestart != null) { btnRestart.onClick.RemoveAllListeners(); btnRestart.onClick.AddListener(() => SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex)); }
         }
 
-        private void Start() => HookEvents(true);
-        private void OnEnable() => HookEvents(true);
+        private void Start()
+        {
+            hasStarted = true;
+            HookEvents(true);
+        }
+
+        private void OnEnable()
+        {
+            if (hasStarted) HookEvents(true);
+        }
+
         private void OnDisable() => HookEvents(false);
 
         private void HookEvents(bool subscribe)
@@ -92,7 +111,12 @@ namespace HangarGame.UI
             if (workbench != null)
             {
                 workbench.OnWorkChanged -= UpdateWorkbenchInfo;
-                if (subscribe) workbench.OnWorkChanged += UpdateWorkbenchInfo;
+                workbench.OnRepairRejected -= HandleRepairRejected;
+                if (subscribe)
+                {
+                    workbench.OnWorkChanged += UpdateWorkbenchInfo;
+                    workbench.OnRepairRejected += HandleRepairRejected;
+                }
             }
 
             if (subscribe) RefreshAll();
@@ -106,20 +130,44 @@ namespace HangarGame.UI
                 if (GameInput.NextMech) hangar?.NextMech();
             }
 
-            string prompt = raycaster != null ? raycaster.CurrentPrompt : "";
-            if (prompt != lastPrompt)
+            if (overridePromptTimer > 0f)
             {
-                lastPrompt = prompt;
-                SetPrompt(prompt);
+                overridePromptTimer -= Time.deltaTime;
+                if (overridePromptTimer <= 0f)
+                {
+                    overridePrompt = null;
+                    SetPrompt(raycaster != null ? raycaster.CurrentPrompt : "");
+                }
+            }
+            else
+            {
+                string prompt = raycaster != null ? raycaster.CurrentPrompt : "";
+                if (prompt != lastPrompt)
+                {
+                    lastPrompt = prompt;
+                    SetPrompt(prompt);
+                }
             }
 
             if (mechSelectPanel != null && mechSelectPanel.activeSelf)
-                UpdateMechInfo();
+                UpdateMechInfo(false);
+        }
+
+        private void HandleRepairRejected(string message)
+        {
+            overridePrompt = message;
+            overridePromptTimer = 2.2f;
+            SetPrompt(message);
         }
 
         public void SetPrompt(string text)
         {
             if (txtHoverPrompt == null) return;
+            if (!string.IsNullOrEmpty(overridePrompt))
+            {
+                txtHoverPrompt.text = overridePrompt;
+                return;
+            }
             if (!string.IsNullOrEmpty(text))
             {
                 txtHoverPrompt.text = text;
@@ -130,7 +178,7 @@ namespace HangarGame.UI
             txtHoverPrompt.text = view switch
             {
                 RoomView.Hangar => "A / D — смена робота  •  Клик по детали — ремонт  •  Q / E — пульт",
-                RoomView.DispatchConsole => "Клик по радару — высадка / приказ  •  Tab — оружейная  •  Q / E — ангар",
+                RoomView.DispatchConsole => "Клик по радару — высадка / приказ  •  Колесо — зум  •  Tab — оружейная  •  Q / E — ангар",
                 _ => "ПКМ — вращение  •  Колесо — масштаб  •  Пробел — готово"
             };
         }
@@ -142,21 +190,21 @@ namespace HangarGame.UI
                 RefreshTopBar();
                 HandleViewChanged(game.CurrentView);
             }
-            UpdateMechInfo();
+            UpdateMechInfo(true);
             UpdateWorkbenchInfo();
             SetPrompt("");
         }
 
-        private void OnResourcesChanged(int c, int a) => RefreshTopBar();
+        private void OnResourcesChanged(int credits) => RefreshTopBar();
         private void OnBaseHpChanged(float hp, float max) => RefreshTopBar();
         private void OnJaegerChanged(float p) => RefreshTopBar();
-        private void HandleMechSwitched(int idx) => UpdateMechInfo();
+        private void HandleMechSwitched(int idx) => UpdateMechInfo(true);
 
         private void RefreshTopBar()
         {
             if (txtResources == null || game == null) return;
             string jStr = jaeger != null ? $"{jaeger.CurrentStage}/{jaeger.TotalStages}" : "0/5";
-            txtResources.text = $"Кредиты: {game.Credits}   |   Сплав: {game.Alloy}   |   База: {game.BaseHp:F0}%   |   Егерь: {jStr}";
+            txtResources.text = $"Кредиты: {game.Credits}   |   База: {game.BaseHp:F0}%   |   Егерь: {jStr}";
         }
 
         private void HandleViewChanged(RoomView view)
@@ -187,6 +235,7 @@ namespace HangarGame.UI
             if (mechSelectPanel != null) mechSelectPanel.SetActive(view == RoomView.Hangar);
             if (wbPanel != null) wbPanel.SetActive(view == RoomView.WorkbenchFocus);
             if (view == RoomView.WorkbenchFocus) UpdateWorkbenchInfo();
+            if (view == RoomView.Hangar) UpdateMechInfo(true);
             SetPrompt("");
         }
 
@@ -201,20 +250,44 @@ namespace HangarGame.UI
             if (txtWbInfo != null) txtWbInfo.text = workbench.RepairStepInfo;
         }
 
-        private void UpdateMechInfo()
+        private void UpdateMechInfo(bool force)
         {
             if (hangar?.CurrentMech == null || txtCurrentMech == null) return;
 
             var m = hangar.CurrentMech;
+            int idx = hangar.CurrentIndex;
+            int count = hangar.Mechs.Count;
+            int hpInt = Mathf.RoundToInt(m.HpPercent);
+            int enInt = Mathf.RoundToInt(m.currentEnergy);
+            bool fullEnergy = m.currentEnergy >= m.maxEnergy * 0.99f;
+
+            if (!force
+                && idx == cachedMechIdx
+                && count == cachedMechCount
+                && m.isDeployed == cachedDeployed
+                && hpInt == cachedHp
+                && enInt == cachedEnergy
+                && fullEnergy == cachedFullEnergy)
+            {
+                return;
+            }
+
+            cachedMechIdx = idx;
+            cachedMechCount = count;
+            cachedDeployed = m.isDeployed;
+            cachedHp = hpInt;
+            cachedEnergy = enInt;
+            cachedFullEnergy = fullEnergy;
+
             if (m.isDeployed)
             {
-                txtCurrentMech.text = $"{m.mechName} [{hangar.CurrentIndex + 1}/{hangar.Mechs.Count}] — в бою";
+                txtCurrentMech.text = $"{m.mechName} [{idx + 1}/{count}] — в бою";
                 if (btnRechargeBattery != null) btnRechargeBattery.gameObject.SetActive(false);
                 return;
             }
 
-            txtCurrentMech.text = $"{m.mechName} [{hangar.CurrentIndex + 1}/{hangar.Mechs.Count}]  •  ХП {m.HpPercent:F0}%  •  Бат. {m.currentEnergy:F0}%";
-            if (btnRechargeBattery != null) btnRechargeBattery.gameObject.SetActive(m.currentEnergy < m.maxEnergy * 0.99f);
+            txtCurrentMech.text = $"{m.mechName} [{idx + 1}/{count}]  •  ХП {hpInt}%  •  Бат. {enInt}%";
+            if (btnRechargeBattery != null) btnRechargeBattery.gameObject.SetActive(!fullEnergy);
         }
 
         private void ShowVictory() => ShowEndPanel("Проект «Егерь» завершён", "Егерь собран и готов к выходу из ангара.");

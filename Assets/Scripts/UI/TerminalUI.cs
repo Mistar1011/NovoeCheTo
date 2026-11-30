@@ -55,6 +55,7 @@ namespace HangarGame.UI
         private readonly List<MarkerView> enemyPool = new List<MarkerView>();
         private MarkerView baseMarker;
         private float refreshTimer;
+        private bool hasStarted;
 
         private void Awake()
         {
@@ -111,8 +112,17 @@ namespace HangarGame.UI
             }
         }
 
-        private void Start() => HookEvents(true);
-        private void OnEnable() => HookEvents(true);
+        private void Start()
+        {
+            hasStarted = true;
+            HookEvents(true);
+        }
+
+        private void OnEnable()
+        {
+            if (hasStarted) HookEvents(true);
+        }
+
         private void OnDisable() => HookEvents(false);
 
         private void HookEvents(bool subscribe)
@@ -137,7 +147,7 @@ namespace HangarGame.UI
             if (subscribe) Refresh();
         }
 
-        private void OnGameDataChanged(int c, int a) => Refresh();
+        private void OnGameDataChanged(int credits) => Refresh();
         private void OnHpDataChanged(float hp, float max) => Refresh();
         private void OnProgressDataChanged(float p) => Refresh();
 
@@ -200,28 +210,28 @@ namespace HangarGame.UI
             if (dispatch == null || hangar == null) return;
 
             Vector2 mapPos = UIToRadar(pos);
-            if (dispatch.SelectedMechId >= 0)
+            MechUnit selected = dispatch.SelectedMechId >= 0 ? hangar.GetMechById(dispatch.SelectedMechId) : null;
+
+            if (selected != null && dispatch.IsDeployMode && !selected.isDeployed)
             {
-                var mech = hangar.GetMechById(dispatch.SelectedMechId);
-                if (mech != null && dispatch.IsDeployMode && !mech.isDeployed)
-                {
-                    dispatch.DeployMech(mech.id, mapPos);
-                    return;
-                }
-                if (mech != null && mech.isDeployed)
-                {
-                    dispatch.OrderMechMove(mech.id, mapPos);
-                    return;
-                }
+                dispatch.DeployMech(selected.id, mapPos);
+                return;
             }
 
-            var nearby = dispatch.GetClosestMech(mapPos, 65f);
-            if (nearby != null)
+            // Allow switching to another deployed mech on the radar even when one is already selected.
+            var nearby = dispatch.GetClosestMech(mapPos, 60f);
+            if (nearby != null && (selected == null || nearby.id != selected.id || !selected.isDeployed))
             {
                 dispatch.SelectedMechId = nearby.id;
                 dispatch.IsDeployMode = false;
                 game?.PlaySfx(Sfx.Click);
                 Refresh();
+                return;
+            }
+
+            if (selected != null && selected.isDeployed)
+            {
+                dispatch.OrderMechMove(selected.id, mapPos);
             }
         }
 
@@ -252,7 +262,10 @@ namespace HangarGame.UI
                 if (txtBuildBtn != null)
                 {
                     if (jaeger.IsComplete)
+                    {
                         txtBuildBtn.text = "Егерь готов";
+                        txtBuildBtn.color = UITheme.TextMain;
+                    }
                     else
                     {
                         int s = jaeger.CurrentStage;

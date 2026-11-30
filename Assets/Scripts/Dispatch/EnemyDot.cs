@@ -15,6 +15,5 @@ namespace HangarGame.Dispatch
         public float speed = 10f;
         public float attackPower = 9f;
         public int rewardCredits = 95;
-        public int rewardAlloy = 45;
     }
 }

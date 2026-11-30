@@ -26,18 +26,16 @@ namespace HangarGame.Core
 
         [Header("Экономика и база")]
         public int startingCredits = 220;
-        public int startingAlloy = 95;
         public float maxBaseHp = 100f;
 
         public int Credits { get; private set; }
-        public int Alloy { get; private set; }
         public float BaseHp { get; private set; }
         public float JaegerProgress { get; private set; }
         public RoomView CurrentView { get; private set; } = RoomView.Hangar;
         public bool IsGameWon { get; private set; }
         public bool IsGameLost { get; private set; }
 
-        public event Action<int, int> OnResourcesChanged;
+        public event Action<int> OnResourcesChanged;
         public event Action<float, float> OnBaseHpChanged;
         public event Action<RoomView> OnViewChanged;
         public event Action<float> OnJaegerProgressChanged;
@@ -55,13 +53,12 @@ namespace HangarGame.Core
             ResolveMissingRefs();
 
             Credits = startingCredits;
-            Alloy = startingAlloy;
             BaseHp = maxBaseHp;
         }
 
         private void Start()
         {
-            OnResourcesChanged?.Invoke(Credits, Alloy);
+            OnResourcesChanged?.Invoke(Credits);
             OnBaseHpChanged?.Invoke(BaseHp, maxBaseHp);
         }
 
@@ -80,22 +77,20 @@ namespace HangarGame.Core
 
         public void PlaySfx(Sfx sound) => sfx?.Play(sound);
 
-        public bool CanAfford(int credits, int alloy) => Credits >= credits && Alloy >= alloy;
+        public bool CanAfford(int credits) => Credits >= credits;
 
-        public bool TrySpend(int credits, int alloy)
+        public bool TrySpend(int credits)
         {
-            if (!CanAfford(credits, alloy)) return false;
+            if (!CanAfford(credits)) return false;
             Credits -= credits;
-            Alloy -= alloy;
-            OnResourcesChanged?.Invoke(Credits, Alloy);
+            OnResourcesChanged?.Invoke(Credits);
             return true;
         }
 
-        public void AddResources(int credits, int alloy)
+        public void AddResources(int credits)
         {
             Credits += credits;
-            Alloy += alloy;
-            OnResourcesChanged?.Invoke(Credits, Alloy);
+            OnResourcesChanged?.Invoke(Credits);
         }
 
         public void SwitchView(RoomView view)
@@ -111,13 +106,11 @@ namespace HangarGame.Core
             OnJaegerProgressChanged?.Invoke(JaegerProgress);
         }
 
-        public (int lostCredits, int lostAlloy) ApplyBreachPenalty(int creditsCost, int alloyCost, float baseDamage)
+        public int ApplyBreachPenalty(int creditsCost, float baseDamage)
         {
             int lostCredits = Mathf.Min(Credits, Mathf.Max(0, creditsCost));
-            int lostAlloy = Mathf.Min(Alloy, Mathf.Max(0, alloyCost));
             Credits -= lostCredits;
-            Alloy -= lostAlloy;
-            OnResourcesChanged?.Invoke(Credits, Alloy);
+            OnResourcesChanged?.Invoke(Credits);
 
             if (!IsGameWon && !IsGameLost)
             {
@@ -130,7 +123,7 @@ namespace HangarGame.Core
                 }
             }
 
-            return (lostCredits, lostAlloy);
+            return lostCredits;
         }
 
         public void TriggerVictory()

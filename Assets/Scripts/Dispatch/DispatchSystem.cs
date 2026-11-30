@@ -26,7 +26,6 @@ namespace HangarGame.Dispatch
 
         [Header("Прорыв к базе")]
         public int breachCreditsPenalty = 50;
-        public int breachAlloyPenalty = 25;
         public float breachBaseDamage = 25f;
 
         [Header("Дистанция боя на радаре")]
@@ -106,8 +105,7 @@ namespace HangarGame.Dispatch
                 hp = UnityEngine.Random.Range(115f, 165f) + tier * 35f,
                 speed = UnityEngine.Random.Range(12f, 19f) + tier * 1.5f,
                 attackPower = UnityEngine.Random.Range(12f, 18f) + tier * 2.5f,
-                rewardCredits = UnityEngine.Random.Range(85, 120) + tier * 15,
-                rewardAlloy = UnityEngine.Random.Range(35, 55) + tier * 8
+                rewardCredits = UnityEngine.Random.Range(85, 120) + tier * 15
             };
             enemy.maxHp = enemy.hp;
 
@@ -125,8 +123,8 @@ namespace HangarGame.Dispatch
                 if (enemy.hp <= 0f)
                 {
                     Enemies.RemoveAt(i);
-                    game?.AddResources(enemy.rewardCredits, enemy.rewardAlloy);
-                    LastBattleLog = $"{enemy.name} уничтожен (+{enemy.rewardCredits} кр, +{enemy.rewardAlloy} м).";
+                    game?.AddResources(enemy.rewardCredits);
+                    LastBattleLog = $"{enemy.name} уничтожен (+{enemy.rewardCredits} кр).";
                     game?.PlaySfx(Sfx.Success);
                     if (Enemies.Count == 0) alarmLight?.SetAlarm(false);
                     OnRadarChanged?.Invoke();
@@ -147,14 +145,14 @@ namespace HangarGame.Dispatch
 
         private void HandleBreach(EnemyDot enemy)
         {
-            var (lostC, lostA) = game != null
-                ? game.ApplyBreachPenalty(breachCreditsPenalty, breachAlloyPenalty, breachBaseDamage)
-                : (0, 0);
+            int lostC = game != null
+                ? game.ApplyBreachPenalty(breachCreditsPenalty, breachBaseDamage)
+                : 0;
 
             roomCamera?.Shake(0.35f, 0.16f);
             game?.PlaySfx(Sfx.Alarm);
             float baseHp = game != null ? game.BaseHp : 0f;
-            LastBattleLog = $"Прорыв {enemy.name}: база {baseHp:F0}%, -{lostC} кр, -{lostA} м";
+            LastBattleLog = $"Прорыв {enemy.name}: база {baseHp:F0}%, -{lostC} кр";
             if (Enemies.Count == 0) alarmLight?.SetAlarm(false);
             OnRadarChanged?.Invoke();
         }
@@ -193,7 +191,7 @@ namespace HangarGame.Dispatch
                 {
                     mech.SetDeployed(false, hangar);
                     mech.isReturning = false;
-                    mech.SyncPartsFromHp(mech.GetTotalHpPercent());
+                    mech.SyncHpFromParts();
                     hangar.UpdatePodiumDisplay();
                     game?.PlaySfx(Sfx.Bolt);
                     LastBattleLog = $"{mech.mechName} в ангаре.";

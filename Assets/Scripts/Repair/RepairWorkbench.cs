@@ -9,6 +9,7 @@ namespace HangarGame.Repair
     public enum WorkbenchState
     {
         Idle,
+        Detaching,
         Mounting,
         Active
     }
@@ -18,6 +19,7 @@ namespace HangarGame.Repair
         [Header("Ссылки")]
         public GameManager game;
         public HangarMechManager hangar;
+        public HangarRepairAnimator repairAnimator;
 
         [Header("Размещение детали")]
         public Vector3 tableRestOffset = new Vector3(0f, 0.94f, -0.02f);
@@ -34,13 +36,14 @@ namespace HangarGame.Repair
         public MechPart CurrentPart { get; private set; }
         public GameObject CurrentJaegerModule { get; private set; }
         public bool HasItem => State != WorkbenchState.Idle;
-        public bool IsWorkComplete => minigame == null || minigame.IsComplete;
+        public bool IsWorkComplete => State == WorkbenchState.Active && (minigame == null || minigame.IsComplete);
         public string RepairStepInfo => minigame != null ? minigame.StatusText : "";
         public string CurrentItemName => CurrentPart?.Data != null
             ? CurrentPart.Data.partName
             : (!string.IsNullOrEmpty(jaegerTitle) ? jaegerTitle : "Деталь");
 
         public event Action OnWorkChanged;
+        public event Action<string> OnRepairRejected;
 
         private WorkbenchMinigame minigame;
         private Transform workPivot;
@@ -48,11 +51,16 @@ namespace HangarGame.Repair
         private float targetYaw, targetPitch, curYaw, curPitch;
         private string jaegerTitle;
         private Action onJaegerDone;
+        private int paidRepairCredits;
 
         private void Awake()
         {
             game ??= GameManager.Instance ?? FindAnyObjectByType<GameManager>();
             hangar ??= game?.hangar ?? FindAnyObjectByType<HangarMechManager>();
+            repairAnimator ??= GetComponent<HangarRepairAnimator>() ?? FindAnyObjectByType<HangarRepairAnimator>();
+            if (repairAnimator == null) repairAnimator = gameObject.AddComponent<HangarRepairAnimator>();
+            repairAnimator.hangar ??= hangar;
+
             minigame = ModelUtils.GetOrAdd<WorkbenchMinigame>(gameObject);
             minigame.game = game;
             minigame.OnStepChanged += NotifyWorkChanged;
@@ -71,6 +79,7 @@ namespace HangarGame.Repair
             if (!HasItem) return;
 
             if (GameInput.Cancel) { CancelWork(); return; }
+            if (State == WorkbenchState.Detaching) return;
             if (GameInput.Confirm && IsWorkComplete) { FinishWork(); return; }
 
             Vector2 axis = GameInput.WorkbenchRotate();
@@ -107,12 +116,42 @@ namespace HangarGame.Repair
         {
             if (HasItem || part == null || !part.IsRepairableSlot || !part.IsDamaged) return;
 
+            int cost = part.Data != null ? Mathf.Max(0, part.Data.repairCredits) : 0;
+            if (cost > 0 && (game == null || !game.TrySpend(cost)))
+            {
+                game?.PlaySfx(Sfx.Error);
+                OnRepairRejected?.Invoke($"Недостаточно кредитов для ремонта ({cost} кр)");
+                return;
+            }
+
+            paidRepairCredits = cost;
             part.OnHover(false);
             CurrentPart = part;
             part.IsOnWorkbench = true;
             foreach (var col in part.GetComponentsInChildren<Collider>(true)) col.enabled = false;
 
+            if (Application.isPlaying && repairAnimator != null && part.Data != null)
+            {
+                State = WorkbenchState.Detaching;
+                int mechIdx = hangar != null ? hangar.CurrentIndex : 0;
+                float delay = repairAnimator.PlayDetach(mechIdx, part.Data.slot);
+                OnWorkChanged?.Invoke();
+                if (delay > 0.05f)
+                {
+                    mountRoutine = StartCoroutine(DetachThenMountRoutine(part.transform, delay));
+                    return;
+                }
+            }
+
             BeginMount(part.transform, false);
+        }
+
+        private IEnumerator DetachThenMountRoutine(Transform target, float delay)
+        {
+            yield return new WaitForSeconds(delay);
+            mountRoutine = null;
+            if (target != null && CurrentPart != null)
+                BeginMount(target, false);
         }
 
         public void ReceiveJaegerModule(GameObject moduleObj, string moduleName, Action onDone)
@@ -264,8 +303,11 @@ namespace HangarGame.Repair
             {
                 MechPart part = CurrentPart;
                 CurrentPart = null;
-                if (applyResult && part.Data != null)
-                    game?.TrySpend(part.Data.repairCredits, part.Data.repairAlloy);
+                int refund = paidRepairCredits;
+                paidRepairCredits = 0;
+
+                if (!applyResult && refund > 0)
+                    game?.AddResources(refund);
 
                 part.ReturnToSocket();
                 DestroyPivot();
@@ -275,6 +317,12 @@ namespace HangarGame.Repair
                     part.RepairFull();
                     part.GetComponentInParent<MechUnit>()?.SyncHpFromParts();
                     game?.PlaySfx(Sfx.Success);
+                }
+
+                if (Application.isPlaying && repairAnimator != null && part.Data != null)
+                {
+                    int mechIdx = hangar != null ? hangar.CurrentIndex : 0;
+                    repairAnimator.PlayAttach(mechIdx, part.Data.slot);
                 }
             }
 

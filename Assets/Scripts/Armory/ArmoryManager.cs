@@ -90,7 +90,7 @@ namespace HangarGame.Armory
 
             if (!IsOwned(weaponId))
             {
-                if (game == null || !game.TrySpend(def.costCredits, def.costAlloy))
+                if (game == null || !game.TrySpend(def.costCredits))
                 {
                     game?.PlaySfx(Sfx.Error);
                     return false;

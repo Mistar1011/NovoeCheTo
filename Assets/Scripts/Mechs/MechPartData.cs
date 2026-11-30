@@ -13,6 +13,5 @@ namespace HangarGame.Mechs
         public DamageType defenseType;
         public float defensePower;
         public int repairCredits = 40;
-        public int repairAlloy = 20;
     }
 }

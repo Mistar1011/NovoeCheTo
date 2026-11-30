@@ -43,6 +43,8 @@ namespace HangarGame.EditorTools
             builderObj.AddComponent<PrototypeSceneBuilder>().BuildCompleteHangarPrototype();
             Object.DestroyImmediate(builderObj);
 
+            HangarAnimationSetup.SetupSceneAnimators();
+
             EditorSceneManager.MarkSceneDirty(activeScene);
             EditorSceneManager.SaveScene(activeScene);
             Debug.Log("[Hangar] Сцена пересобрана и сохранена.");
@@ -66,6 +68,7 @@ namespace HangarGame.EditorTools
             }
 
             SetupUIAndCamera(gm);
+            HangarAnimationSetup.SetupSceneAnimators();
             if (gm != null)
             {
                 gm.ResolveMissingRefs();
@@ -99,7 +102,6 @@ namespace HangarGame.EditorTools
             EditorUtility.SetDirty(gm.alarmLight);
 
             gm.startingCredits = 220;
-            gm.startingAlloy = 95;
             gm.maxBaseHp = 100f;
 
             var disp = mgrs.GetComponent<DispatchSystem>();
@@ -114,7 +116,6 @@ namespace HangarGame.EditorTools
                 disp.workbenchTimerMultiplier = 0.55f;
                 disp.maxActiveEnemies = 4;
                 disp.breachCreditsPenalty = 50;
-                disp.breachAlloyPenalty = 25;
                 disp.breachBaseDamage = 25f;
                 disp.combatEngageRange = 185f;
                 disp.holdToFightRange = 145f;
@@ -125,8 +126,8 @@ namespace HangarGame.EditorTools
             var armory = ModelUtils.GetOrAdd<ArmoryManager>(mgrs);
             gm.armory = armory;
             armory.ResetCatalogFromDefaults();
-            armory.SetWeaponPrefab("weapon_spear", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/EgerSpear.fbx"));
-            armory.SetWeaponPrefab("shield_bastion", AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/EgerShield.fbx"));
+            armory.SetWeaponPrefab("weapon_spear", AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.SpearPrefab));
+            armory.SetWeaponPrefab("shield_bastion", AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.ShieldPrefab));
             EditorUtility.SetDirty(armory);
             EditorUtility.SetDirty(gm);
             return gm;
@@ -137,7 +138,7 @@ namespace HangarGame.EditorTools
             var mechMgr = Object.FindAnyObjectByType<HangarMechManager>();
             if (mechMgr == null) return null;
 
-            Transform bay0 = mechMgr.transform.Find("Bay_Mech_0_Страж-1")
+            Transform bay0 = mechMgr.transform.Find(HangarDefinitions.MechProfiles[0].bayObjectName)
                 ?? mechMgr.transform.Find("Mech_0_Страж-1 (Лёгкий) (1)");
 
             foreach (var u in Object.FindObjectsByType<MechUnit>(FindObjectsInactive.Include))
@@ -149,31 +150,36 @@ namespace HangarGame.EditorTools
                 Object.DestroyImmediate(u);
             }
 
-            Material holoMat = AssetDatabase.LoadAssetAtPath<Material>("Assets/Prefabs/Holo.mat");
-            GameObject brokenHead = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mech01/BrokenParts/HeadBroken.fbx");
-            GameObject brokenLeft = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mech01/BrokenParts/LeftArmBroken.fbx");
-            GameObject brokenRight = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Mech01/BrokenParts/RightArmBroken.fbx");
+            Material holoMat = AssetDatabase.LoadAssetAtPath<Material>(HangarDefinitions.HoloMaterial);
+            GameObject brokenHead = AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.BrokenHeadPrefab);
+            GameObject brokenLeft = AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.BrokenLeftArmPrefab);
+            GameObject brokenRight = AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.BrokenRightArmPrefab);
 
-            float[] hp = { 85f, 120f, 175f };
-            float[] atk = { 18f, 26f, 34f };
-            float[] spd = { 95f, 62f, 40f };
-
+            var profiles = HangarDefinitions.MechProfiles;
             for (int i = 0; i < mechMgr.Mechs.Count; i++)
             {
                 var mech = mechMgr.Mechs[i];
                 if (mech == null) continue;
-                if (i < hp.Length)
+                if (i < profiles.Length)
                 {
-                    mech.maxHp = hp[i];
-                    mech.currentHp = hp[i];
-                    mech.attackPower = atk[i];
-                    mech.moveSpeed = spd[i];
+                    mech.maxHp = profiles[i].maxHp;
+                    mech.currentHp = profiles[i].maxHp;
+                    mech.attackPower = profiles[i].attackPower;
+                    mech.moveSpeed = profiles[i].moveSpeed;
                 }
                 ModelUtils.ApplyPrimaryMaterial(mech.gameObject, holoMat);
                 mech.EnsurePartsLoaded();
+                bool wasActive = mech.gameObject.activeSelf;
+                mech.gameObject.SetActive(true);
+                foreach (var part in mech.parts)
+                {
+                    if (part != null && part.IsRepairableSlot)
+                        PrototypeSceneBuilder.AddLocalMeshColliders(part.transform, true);
+                }
                 mech.GetPartBySlot(PartSlot.Head)?.AttachBrokenVisual(brokenHead);
                 mech.GetPartBySlot(PartSlot.LeftArm)?.AttachBrokenVisual(brokenLeft);
                 mech.GetPartBySlot(PartSlot.RightArm)?.AttachBrokenVisual(brokenRight);
+                mech.gameObject.SetActive(wasActive);
 
                 var battery = mech.transform.parent?.Find("Battery_Charging_Station/Battery_Energy_Core");
                 if (battery != null)
@@ -188,23 +194,23 @@ namespace HangarGame.EditorTools
             if (bay0 == null && mechMgr.Mechs.Count > 0 && mechMgr.Mechs[0] != null)
             {
                 GameObject created = Object.Instantiate(mechMgr.Mechs[0].gameObject, mechMgr.transform, false);
-                created.name = "Bay_Mech_0_Страж-1";
+                created.name = profiles[0].bayObjectName;
                 created.transform.localPosition = new Vector3(-15.07f, 1.734f, -5.07f);
                 created.transform.localRotation = Quaternion.Euler(-90f, 0f, 0f);
-                created.transform.localScale = Vector3.one * 20f;
+                created.transform.localScale = Vector3.one * profiles[0].bayScale;
                 StripBayDecor(created);
                 bay0 = created.transform;
             }
 
             if (bay0 != null)
             {
-                bay0.name = "Bay_Mech_0_Страж-1";
+                bay0.name = profiles[0].bayObjectName;
                 StripBayDecor(bay0.gameObject);
                 Bounds bay0Bounds = ModelUtils.CalcBounds(bay0.gameObject, true);
 
-                ModelUtils.ApplyPrimaryMaterial(bay0.gameObject, AssetDatabase.LoadAssetAtPath<Material>("Assets/Prefabs/Mech01/Mech01_Guard_Cyan.mat"));
-                Transform bay1 = RebuildBayClone(mechMgr.transform, bay0, "Bay_Mech_1_Атлант-2", 1.06f, AssetDatabase.LoadAssetAtPath<Material>("Assets/Prefabs/Mech01/Mech01_Atlant_Blue.mat"), bay0Bounds.min.y);
-                Transform bay2 = RebuildBayClone(mechMgr.transform, bay0, "Bay_Mech_2_Голиаф-3", 1.14f, AssetDatabase.LoadAssetAtPath<Material>("Assets/Prefabs/Mech01/Mech01_Goliath_Orange.mat"), bay0Bounds.min.y);
+                ModelUtils.ApplyPrimaryMaterial(bay0.gameObject, AssetDatabase.LoadAssetAtPath<Material>(profiles[0].bayMaterialPath));
+                Transform bay1 = RebuildBayClone(mechMgr.transform, bay0, profiles[1].bayObjectName, profiles[1].bayScale / profiles[0].bayScale, AssetDatabase.LoadAssetAtPath<Material>(profiles[1].bayMaterialPath), bay0Bounds.min.y);
+                Transform bay2 = RebuildBayClone(mechMgr.transform, bay0, profiles[2].bayObjectName, profiles[2].bayScale / profiles[0].bayScale, AssetDatabase.LoadAssetAtPath<Material>(profiles[2].bayMaterialPath), bay0Bounds.min.y);
 
                 var bayList = new List<Transform> { bay0, bay1, bay2 };
                 for (int i = 0; i < bayList.Count; i++)
@@ -273,9 +279,12 @@ namespace HangarGame.EditorTools
             var wb = ModelUtils.GetOrAdd<RepairWorkbench>(wbObj);
             wb.game = gm;
             wb.hangar = mgr;
-            wb.platePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/Plate.fbx");
+            wb.platePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.JaegerPlatePrefab);
             wb.tableRestOffset = new Vector3(0f, 0.94f, -0.02f);
             wb.normalizedPartExtent = 0.86f;
+            wb.repairAnimator = ModelUtils.GetOrAdd<HangarRepairAnimator>(wbObj);
+            wb.repairAnimator.hangar = mgr;
+            EditorUtility.SetDirty(wb.repairAnimator);
             EditorUtility.SetDirty(wb);
 
             PrototypeSceneBuilder.BuildWorkbenchControlPanel3D(wbObj.transform, wb, gm);
@@ -308,15 +317,10 @@ namespace HangarGame.EditorTools
                     frame.SetActive(false);
             }
 
-            jaeger.stageWorkbenchPrefabs = new[]
-            {
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/EgerHead.fbx"),
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/EgerLeftArm.fbx"),
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/EgerRightArm.fbx"),
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/EgerShield.fbx"),
-                AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/EgerSpear.fbx")
-            };
-            jaeger.platePrefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Prefabs/Eger/Plate.fbx");
+            jaeger.stageWorkbenchPrefabs = new GameObject[HangarDefinitions.JaegerStagePrefabs.Length];
+            for (int i = 0; i < HangarDefinitions.JaegerStagePrefabs.Length; i++)
+                jaeger.stageWorkbenchPrefabs[i] = AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.JaegerStagePrefabs[i]);
+            jaeger.platePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(HangarDefinitions.JaegerPlatePrefab);
             jaeger.RefreshVisualStages();
             EditorUtility.SetDirty(jaeger);
             return jaeger;
@@ -377,7 +381,7 @@ namespace HangarGame.EditorTools
 
                         var tCanvas = GameObject.Find("Terminal_Canvas");
                         Vector3 sPoint = tCanvas != null ? tCanvas.transform.position : c104.position + Vector3.up * 0.34f;
-                        rCam.dispatchDistance = 1.56f;
+                        rCam.dispatchDistance = 1.18f;
                         rCam.dispatchView = new ViewAnchor
                         {
                             position = new Vector3(sPoint.x, sPoint.y, sPoint.z - rCam.dispatchDistance),

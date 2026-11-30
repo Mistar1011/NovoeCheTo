@@ -101,7 +101,7 @@ namespace HangarGame.Mechs
             if (brokenPrefab == null) return;
 
             var existing = transform.Find("Broken_Visual");
-            if (existing != null) DestroyImmediate(existing.gameObject);
+            if (existing != null) ModelUtils.DestroySafe(existing.gameObject);
             InitColors();
 
             GameObject brokenObj = Instantiate(brokenPrefab, transform, false);
@@ -120,7 +120,7 @@ namespace HangarGame.Mechs
             AlignBounds(brokenObj, intactRenderer);
 
             foreach (var col in brokenObj.GetComponentsInChildren<Collider>(true))
-                DestroyImmediate(col);
+                ModelUtils.DestroySafe(col);
 
             foreach (var r in brokenObj.GetComponentsInChildren<Renderer>(true))
             {
@@ -267,12 +267,14 @@ namespace HangarGame.Mechs
             }
         }
 
-        public void Damage(float amount)
+        public float Damage(float amount)
         {
-            if (!IsRepairableSlot) return;
-            currentHp = Mathf.Max(0f, currentHp - amount);
+            if (!IsRepairableSlot || amount <= 0f || currentHp <= 0f) return 0f;
+            float applied = Mathf.Min(currentHp, amount);
+            currentHp -= applied;
             UpdateVisuals();
             SyncParentHp();
+            return applied;
         }
 
         public void RepairFull()
@@ -405,7 +407,7 @@ namespace HangarGame.Mechs
             int hpPct = Mathf.RoundToInt(DurabilityPercent * 100f);
 
             if (!IsDamaged) return $"{title} — {hpPct}%";
-            if (data != null && data.repairCredits > 0) return $"{title} ({hpPct}%) — Чинить: {data.repairCredits} кр, {data.repairAlloy} м";
+            if (data != null && data.repairCredits > 0) return $"{title} ({hpPct}%) — Чинить: {data.repairCredits} кр";
             return $"{title} ({hpPct}%) — Чинить";
         }
 

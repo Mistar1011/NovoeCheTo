@@ -88,18 +88,24 @@ namespace HangarGame.Mechs
 
         public void NextMech()
         {
-            if (Mechs.Count > 1) SwitchTo((CurrentIndex + 1) % Mechs.Count);
+            if (Mechs.Count > 1 && !IsWorkbenchBusy()) SwitchTo((CurrentIndex + 1) % Mechs.Count);
         }
 
         public void PrevMech()
         {
-            if (Mechs.Count > 1) SwitchTo((CurrentIndex - 1 + Mechs.Count) % Mechs.Count);
+            if (Mechs.Count > 1 && !IsWorkbenchBusy()) SwitchTo((CurrentIndex - 1 + Mechs.Count) % Mechs.Count);
         }
 
         public void SelectMech(int idx)
         {
-            if (idx >= 0 && idx < Mechs.Count && idx != CurrentIndex)
+            if (idx >= 0 && idx < Mechs.Count && idx != CurrentIndex && !IsWorkbenchBusy())
                 SwitchTo(idx);
+        }
+
+        private static bool IsWorkbenchBusy()
+        {
+            var wb = GameManager.Instance?.workbench;
+            return wb != null && wb.HasItem;
         }
 
         private void SwitchTo(int targetIdx)
@@ -132,14 +138,40 @@ namespace HangarGame.Mechs
                 Transform prevBay = prevIdx >= 0 && prevIdx < bayMechs.Count ? bayMechs[prevIdx] : null;
                 Transform nextBay = targetIdx >= 0 && targetIdx < bayMechs.Count ? bayMechs[targetIdx] : null;
                 bool showNextBay = nextMech != null && !nextMech.isDeployed;
-                swapCoroutine = StartCoroutine(SwapElevatorRoutine(prevBay, showNextBay ? nextBay : null));
+                swapCoroutine = StartCoroutine(SwapRoutine(
+                    prevBay, showNextBay ? nextBay : null,
+                    bayVerticalLiftOffset,
+                    GetBayPose, RestoreBayPose,
+                    () =>
+                    {
+                        foreach (var b in bayMechs)
+                            if (b != null && b != (showNextBay ? nextBay : null)) b.gameObject.SetActive(false);
+                    }));
             }
             else
             {
-                swapCoroutine = StartCoroutine(SwapHoloRoutine(prevMech, nextMech));
+                bool showNext = nextMech != null && !nextMech.isDeployed;
+                swapCoroutine = StartCoroutine(SwapRoutine(
+                    prevMech != null ? prevMech.transform : null,
+                    showNext ? nextMech.transform : null,
+                    verticalLiftOffset,
+                    t => { var u = t.GetComponent<MechUnit>(); u.CaptureRestPose(); return (u.RestLocalPos, u.RestLocalRot, u.RestLocalScale); },
+                    t => t.GetComponent<MechUnit>()?.RestoreRestPose(),
+                    () =>
+                    {
+                        foreach (var m in Mechs)
+                            if (m != null && m != (showNext ? nextMech : null)) m.gameObject.SetActive(false);
+                    }));
             }
 
             OnMechSwitched?.Invoke(CurrentIndex);
+        }
+
+        private (Vector3 pos, Quaternion rot, Vector3 scl) GetBayPose(Transform b)
+        {
+            if (!bayRestPoses.ContainsKey(b))
+                bayRestPoses[b] = (b.localPosition, b.localRotation, b.localScale);
+            return bayRestPoses[b];
         }
 
         private void UpdateForegroundHoloDisplay()
@@ -153,66 +185,36 @@ namespace HangarGame.Mechs
             }
         }
 
-        private IEnumerator SwapElevatorRoutine(Transform outgoing, Transform incoming)
+        private IEnumerator SwapRoutine(
+            Transform outgoing,
+            Transform incoming,
+            float liftOffset,
+            Func<Transform, (Vector3 pos, Quaternion rot, Vector3 scl)> getPose,
+            Action<Transform> restorePose,
+            Action hideOthers)
         {
             IsAnimatingSwap = true;
 
             if (outgoing != null && outgoing != incoming && outgoing.gameObject.activeSelf)
             {
-                if (!bayRestPoses.ContainsKey(outgoing))
-                    bayRestPoses[outgoing] = (outgoing.localPosition, outgoing.localRotation, outgoing.localScale);
-                var basePose = bayRestPoses[outgoing];
-                yield return SlideVertical(outgoing, basePose.pos, basePose.pos - Vector3.up * bayVerticalLiftOffset, exitDuration);
-                RestoreBayPose(outgoing);
+                var basePose = getPose(outgoing);
+                yield return SlideVertical(outgoing, basePose.pos, basePose.pos - Vector3.up * liftOffset, exitDuration);
+                restorePose(outgoing);
                 outgoing.gameObject.SetActive(false);
             }
 
-            foreach (var b in bayMechs)
-                if (b != null && b != incoming) b.gameObject.SetActive(false);
+            hideOthers?.Invoke();
 
             if (incoming != null)
             {
-                if (!bayRestPoses.ContainsKey(incoming))
-                    bayRestPoses[incoming] = (incoming.localPosition, incoming.localRotation, incoming.localScale);
-                var basePose = bayRestPoses[incoming];
-                Vector3 startPos = basePose.pos - Vector3.up * bayVerticalLiftOffset;
+                var basePose = getPose(incoming);
+                Vector3 startPos = basePose.pos - Vector3.up * liftOffset;
                 incoming.localPosition = startPos;
                 incoming.localRotation = basePose.rot;
                 incoming.localScale = basePose.scl;
                 incoming.gameObject.SetActive(true);
                 yield return SlideVertical(incoming, startPos, basePose.pos, enterDuration);
-                RestoreBayPose(incoming);
-            }
-
-            IsAnimatingSwap = false;
-            swapCoroutine = null;
-        }
-
-        private IEnumerator SwapHoloRoutine(MechUnit outgoing, MechUnit incoming)
-        {
-            IsAnimatingSwap = true;
-
-            if (outgoing != null && outgoing != incoming && outgoing.gameObject.activeSelf)
-            {
-                outgoing.CaptureRestPose();
-                yield return SlideVertical(outgoing.transform, outgoing.RestLocalPos, outgoing.RestLocalPos - Vector3.up * verticalLiftOffset, exitDuration);
-                outgoing.RestoreRestPose();
-                outgoing.gameObject.SetActive(false);
-            }
-
-            foreach (var m in Mechs)
-                if (m != null && m != incoming) m.gameObject.SetActive(false);
-
-            if (incoming != null && !incoming.isDeployed)
-            {
-                incoming.CaptureRestPose();
-                Vector3 startPos = incoming.RestLocalPos - Vector3.up * verticalLiftOffset;
-                incoming.transform.localPosition = startPos;
-                incoming.transform.localRotation = incoming.RestLocalRot;
-                incoming.transform.localScale = incoming.RestLocalScale;
-                incoming.gameObject.SetActive(true);
-                yield return SlideVertical(incoming.transform, startPos, incoming.RestLocalPos, enterDuration);
-                incoming.RestoreRestPose();
+                restorePose(incoming);
             }
 
             IsAnimatingSwap = false;

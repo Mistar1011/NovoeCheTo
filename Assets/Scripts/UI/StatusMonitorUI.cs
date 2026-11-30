@@ -32,6 +32,8 @@ namespace HangarGame.UI
         public Button btnBuildJaeger;
         public Text txtBuildBtn;
 
+        private bool hasStarted;
+
         private void Awake()
         {
             game ??= GameManager.Instance ?? FindAnyObjectByType<GameManager>();
@@ -45,8 +47,17 @@ namespace HangarGame.UI
             }
         }
 
-        private void Start() => HookEvents(true);
-        private void OnEnable() => HookEvents(true);
+        private void Start()
+        {
+            hasStarted = true;
+            HookEvents(true);
+        }
+
+        private void OnEnable()
+        {
+            if (hasStarted) HookEvents(true);
+        }
+
         private void OnDisable() => HookEvents(false);
 
         private void HookEvents(bool subscribe)
@@ -74,7 +85,7 @@ namespace HangarGame.UI
             if (subscribe) Refresh();
         }
 
-        private void OnResourcesChanged(int c, int a) => Refresh();
+        private void OnResourcesChanged(int credits) => Refresh();
         private void OnBaseChanged(float hp, float max) => Refresh();
         private void OnJaegerChanged(float p) => Refresh();
 
@@ -110,7 +121,7 @@ namespace HangarGame.UI
                     UIBuilder.SetBar(barBaseHp, ratio);
                 }
                 if (txtResources != null)
-                    txtResources.text = $"Кредиты: {game.Credits}   •   Сплав: {game.Alloy}";
+                    txtResources.text = $"Кредиты: {game.Credits}";
             }
 
             if (jaeger == null) return;
@@ -129,7 +140,7 @@ namespace HangarGame.UI
                 if (row.accent != null) row.accent.color = done ? UITheme.AccentGreen : (next ? UITheme.AccentAmber : UITheme.Border);
                 if (row.label != null)
                 {
-                    string state = done ? "ГОТОВО" : $"{jaeger.GetStageCredits(i)} кр / {jaeger.GetStageAlloy(i)} м";
+                    string state = done ? "ГОТОВО" : $"{jaeger.GetStageCredits(i)} кр";
                     row.label.text = $"{i + 1}. {jaeger.GetStageName(i)}    —    {state}";
                     row.label.color = (next && !done) ? UITheme.TextMain : UITheme.TextMuted;
                 }
@@ -148,11 +159,12 @@ namespace HangarGame.UI
                     if (jaeger.IsComplete)
                     {
                         txtBuildBtn.text = "ЕГЕРЬ СОБРАН";
+                        txtBuildBtn.color = UITheme.TextMain;
                     }
                     else
                     {
                         int s = jaeger.CurrentStage;
-                        txtBuildBtn.text = $"СОБРАТЬ: {jaeger.GetStageName(s).ToUpper()} ({jaeger.GetStageCredits(s)}/{jaeger.GetStageAlloy(s)})";
+                        txtBuildBtn.text = $"СОБРАТЬ: {jaeger.GetStageName(s).ToUpper()} ({jaeger.GetStageCredits(s)} кр)";
                         txtBuildBtn.color = canBuild ? UITheme.TextMain : UITheme.TextMuted;
                     }
                 }

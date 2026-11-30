@@ -22,13 +22,13 @@ namespace HangarGame.CameraControl
 
         [Header("Точки обзора")]
         public ViewAnchor hangarView = new ViewAnchor { position = new Vector3(-14.94f, 1.53f, -0.02f), yaw = 180f };
-        public ViewAnchor dispatchView = new ViewAnchor { position = new Vector3(-14.89f, 1.38f, 1.02f), yaw = 0f };
+        public ViewAnchor dispatchView = new ViewAnchor { position = new Vector3(-14.89f, 1.38f, 1.16f), yaw = 0f };
         public ViewAnchor armoryView = new ViewAnchor { position = new Vector3(-14.38f, 1.47f, 1.72f), yaw = 30f };
 
         [Header("Верстак")]
         public Vector3 wbCameraOffset = new Vector3(0f, 1.54f, -1.42f);
         public float wbCameraPitch = 16.0f;
-        public float dispatchDistance = 1.56f;
+        public float dispatchDistance = 1.18f;
 
         public bool IsArmoryFocused { get; private set; }
         public event Action<bool> OnArmoryFocusChanged;
@@ -36,6 +36,7 @@ namespace HangarGame.CameraControl
         private float targetYaw;
         private float currentYaw;
         private float wbZoom;
+        private float dispatchZoom;
         private float shakeTime;
         private float shakeMag;
 
@@ -79,6 +80,7 @@ namespace HangarGame.CameraControl
                 IsArmoryFocused = false;
                 OnArmoryFocusChanged?.Invoke(false);
             }
+            dispatchZoom = 0f;
 
             if (view == RoomView.Hangar)
                 targetYaw += Mathf.DeltaAngle(targetYaw, hangarView.yaw);
@@ -114,6 +116,12 @@ namespace HangarGame.CameraControl
 
             if (game != null && (game.IsGameWon || game.IsGameLost)) return;
 
+            if (view == RoomView.DispatchConsole && !IsArmoryFocused)
+            {
+                float scroll = GameInput.Scroll;
+                if (Mathf.Abs(scroll) > 0.01f)
+                    dispatchZoom = Mathf.Clamp(dispatchZoom + Mathf.Sign(scroll) * 0.14f, -0.25f, 0.56f);
+            }
             if (view == RoomView.DispatchConsole && GameInput.FocusArmory) ToggleArmoryFocus();
             if (GameInput.TurnLeft) TurnLeft();
             if (GameInput.TurnRight) TurnRight();
@@ -148,7 +156,7 @@ namespace HangarGame.CameraControl
                 pitch = -ny * pitchScale;
                 yaw = currentYaw + nx * yawScale;
                 targetPos = inDispatch
-                    ? (IsArmoryFocused ? armoryView.position : dispatchView.position)
+                    ? (IsArmoryFocused ? armoryView.position : dispatchView.position + Quaternion.Euler(0f, dispatchView.yaw, 0f) * Vector3.forward * dispatchZoom)
                     : hangarView.position;
             }
 

@@ -21,7 +21,7 @@ namespace HangarGame.Prototype
             GameObject hf = GameObject.Find("HANGARFULL");
             if (hf == null)
             {
-                GameObject fullPrefab = LoadPrefab("Assets/Prefabs/Base/HANGARFULL.prefab");
+                GameObject fullPrefab = LoadPrefab(HangarDefinitions.HangarFullPrefab);
                 if (fullPrefab != null)
                 {
                     hf = Instantiate(fullPrefab);
@@ -41,7 +41,7 @@ namespace HangarGame.Prototype
             Vector3 screenCenter = GetScreenCenter(c104);
             Vector3 mid = Vector3.Lerp(podiumPos, screenCenter, 0.48f);
             Vector3 camPos = new Vector3(podiumPos.x, screenCenter.y + 0.15f, mid.z);
-            Vector3 dispatchPos = new Vector3(screenCenter.x, screenCenter.y, screenCenter.z - 1.32f);
+            Vector3 dispatchPos = new Vector3(screenCenter.x, screenCenter.y, screenCenter.z - 1.18f);
 
             var rCam = CreateCameraRig(camPos, dispatchPos, 180f, 0f);
             var gm = CreateCoreManagers();
@@ -121,8 +121,8 @@ namespace HangarGame.Prototype
             gm.alarmLight = grp.AddComponent<HangarAlarmLight>();
 
             gm.armory = grp.AddComponent<ArmoryManager>();
-            gm.armory.SetWeaponPrefab("weapon_spear", LoadPrefab("Assets/Prefabs/Eger/EgerSpear.fbx"));
-            gm.armory.SetWeaponPrefab("shield_bastion", LoadPrefab("Assets/Prefabs/Eger/EgerShield.fbx"));
+            gm.armory.SetWeaponPrefab("weapon_spear", LoadPrefab(HangarDefinitions.SpearPrefab));
+            gm.armory.SetWeaponPrefab("shield_bastion", LoadPrefab(HangarDefinitions.ShieldPrefab));
 
             return gm;
         }
@@ -177,7 +177,7 @@ namespace HangarGame.Prototype
             var grp = new GameObject("--- 03_HANGAR_ROOM ---");
             if (hf == null)
             {
-                GameObject fullPrefab = LoadPrefab("Assets/Prefabs/Base/HANGARFULL.prefab");
+                GameObject fullPrefab = LoadPrefab(HangarDefinitions.HangarFullPrefab);
                 if (fullPrefab != null) Instantiate(fullPrefab, grp.transform).name = "HANGARFULL";
             }
         }
@@ -190,23 +190,16 @@ namespace HangarGame.Prototype
             CreatePrimitive(grp.transform, PrimitiveType.Cylinder, "Podium_Inner_Glow", podiumPos + new Vector3(0f, 0.02f, 0f), new Vector3(1.25f, 0.02f, 1.25f), new Color(0.15f, 0.75f, 0.95f), false);
             CreateBatteryStation(grp.transform, podiumPos + new Vector3(1.4f, -0.25f, 0.7f), mgr);
 
-            mgr.Mechs.Add(BuildMechUnit(grp.transform, 0, "Страж-1 (Лёгкий)", new Color(0.15f, 0.75f, 0.85f), 85f, 18f, 95f, 0.92f, podiumPos));
-            mgr.Mechs.Add(BuildMechUnit(grp.transform, 1, "Атлант-2 (Штурм)", new Color(0.2f, 0.45f, 0.85f), 120f, 26f, 62f, 1.0f, podiumPos));
-            mgr.Mechs.Add(BuildMechUnit(grp.transform, 2, "Голиаф-3 (Тяжёлый)", new Color(0.85f, 0.5f, 0.15f), 175f, 34f, 40f, 1.12f, podiumPos));
-
-            string[] bayMatPaths =
-            {
-                "Assets/Prefabs/Mech01/Mech01_Guard_Cyan.mat",
-                "Assets/Prefabs/Mech01/Mech01_Atlant_Blue.mat",
-                "Assets/Prefabs/Mech01/Mech01_Goliath_Orange.mat"
-            };
-            float[] bayScales = { 20f, 21.2f, 22.8f };
+            var profiles = HangarDefinitions.MechProfiles;
             Vector3 bayPos = podiumPos + new Vector3(0f, 0f, -2.9f);
             var bayList = new List<Transform>();
 
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < profiles.Length; i++)
             {
-                Transform b = BuildBayMechVisual(grp.transform, i, mgr.Mechs[i].mechName, bayScales[i], bayPos, bayMatPaths[i]);
+                var p = profiles[i];
+                mgr.Mechs.Add(BuildMechUnit(grp.transform, p, podiumPos));
+
+                Transform b = BuildBayMechVisual(grp.transform, p, bayPos);
                 bayList.Add(b);
                 if (b != null)
                 {
@@ -222,24 +215,25 @@ namespace HangarGame.Prototype
             return mgr;
         }
 
-        private Transform BuildBayMechVisual(Transform parent, int id, string mechName, float scale, Vector3 bayPos, string matPath)
+        private Transform BuildBayMechVisual(Transform parent, MechProfile profile, Vector3 bayPos)
         {
-            GameObject mechPrefab = LoadPrefab("Assets/Prefabs/Mech01/Mech01.prefab");
+            GameObject mechPrefab = LoadPrefab(HangarDefinitions.MechPrefab);
             if (mechPrefab == null) return null;
 
             GameObject obj = Instantiate(mechPrefab, parent);
 #if UNITY_EDITOR
-            UnityEditor.PrefabUtility.UnpackPrefabInstance(obj, UnityEditor.PrefabUnpackMode.Completely, UnityEditor.InteractionMode.AutomatedAction);
+            if (UnityEditor.PrefabUtility.IsPartOfPrefabInstance(obj))
+                UnityEditor.PrefabUtility.UnpackPrefabInstance(obj, UnityEditor.PrefabUnpackMode.Completely, UnityEditor.InteractionMode.AutomatedAction);
 #endif
-            obj.name = $"Bay_Mech_{id}_{mechName}";
+            obj.name = profile.bayObjectName;
             obj.transform.position = bayPos;
             obj.transform.rotation = Quaternion.Euler(270f, 0f, 0f);
-            obj.transform.localScale = Vector3.one * scale;
+            obj.transform.localScale = Vector3.one * profile.bayScale;
 
             foreach (var col in obj.GetComponentsInChildren<Collider>(true))
                 ModelUtils.DestroySafe(col);
 
-            ModelUtils.ApplyPrimaryMaterial(obj, LoadMaterial(matPath));
+            ModelUtils.ApplyPrimaryMaterial(obj, LoadMaterial(profile.bayMaterialPath));
             SnapFeetToPodium(obj, bayPos);
             return obj.transform;
         }
@@ -258,32 +252,32 @@ namespace HangarGame.Prototype
             core.AddComponent<BatteryStation>().hangar = mgr;
         }
 
-        private MechUnit BuildMechUnit(Transform parent, int id, string name, Color theme, float hp, float atk, float spd, float scaleMult, Vector3 podiumPos)
+        private MechUnit BuildMechUnit(Transform parent, MechProfile profile, Vector3 podiumPos)
         {
-            GameObject mechPrefab = LoadPrefab("Assets/Prefabs/Mech01/Mech01.prefab");
+            GameObject mechPrefab = LoadPrefab(HangarDefinitions.MechPrefab);
             GameObject obj = mechPrefab != null ? Instantiate(mechPrefab, parent) : new GameObject();
             if (mechPrefab == null) obj.transform.SetParent(parent, false);
 #if UNITY_EDITOR
             else UnityEditor.PrefabUtility.UnpackPrefabInstance(obj, UnityEditor.PrefabUnpackMode.Completely, UnityEditor.InteractionMode.AutomatedAction);
 #endif
-            obj.name = $"Mech_{id}_{name}";
+            obj.name = $"Mech_{profile.id}_{profile.name}";
             obj.transform.position = podiumPos;
             obj.transform.rotation = Quaternion.Euler(270f, 0f, 0f);
-            obj.transform.localScale = Vector3.one * 5.0f * scaleMult;
+            obj.transform.localScale = Vector3.one * 5.0f * profile.holoScaleMult;
 
             MechUnit unit = ModelUtils.GetOrAdd<MechUnit>(obj);
-            unit.id = id;
-            unit.mechName = name;
-            unit.themeColor = theme;
-            unit.maxHp = hp;
-            unit.currentHp = hp;
+            unit.id = profile.id;
+            unit.mechName = profile.name;
+            unit.themeColor = profile.themeColor;
+            unit.maxHp = profile.maxHp;
+            unit.currentHp = profile.maxHp;
             unit.maxEnergy = 100f;
             unit.currentEnergy = 100f;
-            unit.attackPower = atk;
-            unit.moveSpeed = spd;
+            unit.attackPower = profile.attackPower;
+            unit.moveSpeed = profile.moveSpeed;
             unit.parts.Clear();
 
-            Material mechMat = LoadMaterial("Assets/Prefabs/Holo.mat") ?? LoadMaterial("Assets/Prefabs/Mech01/Mech01.mat");
+            Material mechMat = LoadMaterial(HangarDefinitions.HoloMaterial) ?? LoadMaterial(HangarDefinitions.MechFallbackMaterial);
             ModelUtils.ApplyPrimaryMaterial(obj, mechMat);
 
             GameObject torsoObj = ExtractTorsoChild(obj);
@@ -295,9 +289,9 @@ namespace HangarGame.Prototype
             }
 
             AddPartToUnit(unit, torsoObj, new MechPartData { partName = "Корпус (Торс)", slot = PartSlot.Torso, defensePower = 35f }, null, false);
-            AddPartToUnit(unit, obj.transform.Find("HeadLow02")?.gameObject, new MechPartData { partName = "Голова (Сенсоры)", slot = PartSlot.Head, defensePower = 10f, repairCredits = 40, repairAlloy = 20 }, LoadPrefab("Assets/Prefabs/Mech01/BrokenParts/HeadBroken.fbx"), true);
-            AddPartToUnit(unit, obj.transform.Find("LeftArmLow02")?.gameObject, new MechPartData { partName = "Левая рука (Щит)", slot = PartSlot.LeftArm, attackPower = 10f, defensePower = 20f, repairCredits = 45, repairAlloy = 25 }, LoadPrefab("Assets/Prefabs/Mech01/BrokenParts/LeftArmBroken.fbx"), true);
-            AddPartToUnit(unit, obj.transform.Find("RightArmLow02")?.gameObject, new MechPartData { partName = "Правая рука (Орудие)", slot = PartSlot.RightArm, attackPower = 30f, defensePower = 5f, repairCredits = 50, repairAlloy = 25 }, LoadPrefab("Assets/Prefabs/Mech01/BrokenParts/RightArmBroken.fbx"), true);
+            AddPartToUnit(unit, obj.transform.Find("HeadLow02")?.gameObject, new MechPartData { partName = "Голова (Сенсоры)", slot = PartSlot.Head, defensePower = 10f, repairCredits = 40 }, LoadPrefab(HangarDefinitions.BrokenHeadPrefab), true);
+            AddPartToUnit(unit, obj.transform.Find("LeftArmLow02")?.gameObject, new MechPartData { partName = "Левая рука (Щит)", slot = PartSlot.LeftArm, attackPower = 10f, defensePower = 20f, repairCredits = 45 }, LoadPrefab(HangarDefinitions.BrokenLeftArmPrefab), true);
+            AddPartToUnit(unit, obj.transform.Find("RightArmLow02")?.gameObject, new MechPartData { partName = "Правая рука (Орудие)", slot = PartSlot.RightArm, attackPower = 30f, defensePower = 5f, repairCredits = 50 }, LoadPrefab(HangarDefinitions.BrokenRightArmPrefab), true);
             AddPartToUnit(unit, tLegs?.gameObject, new MechPartData { partName = "Шасси (Ноги)", slot = PartSlot.Legs, defensePower = 15f }, null, true);
 
             SnapFeetToPodium(obj, podiumPos);
@@ -362,11 +356,27 @@ namespace HangarGame.Prototype
             }
 
             var smr = root.GetComponent<SkinnedMeshRenderer>();
-            if (smr != null && smr.sharedMesh != null && root.GetComponent<BoxCollider>() == null)
+            if (smr != null && smr.sharedMesh != null)
             {
-                var box = root.gameObject.AddComponent<BoxCollider>();
-                box.center = smr.sharedMesh.bounds.center;
-                box.size = smr.sharedMesh.bounds.size;
+                var box = ModelUtils.GetOrAdd<BoxCollider>(root.gameObject);
+                Bounds wb = smr.bounds;
+                if (wb.size.sqrMagnitude > 0.0001f)
+                {
+                    box.center = root.InverseTransformPoint(wb.center);
+                    Vector3 ex = root.InverseTransformVector(new Vector3(wb.extents.x, 0f, 0f));
+                    Vector3 ey = root.InverseTransformVector(new Vector3(0f, wb.extents.y, 0f));
+                    Vector3 ez = root.InverseTransformVector(new Vector3(0f, 0f, wb.extents.z));
+                    box.size = new Vector3(
+                        Mathf.Abs(ex.x) + Mathf.Abs(ey.x) + Mathf.Abs(ez.x),
+                        Mathf.Abs(ex.y) + Mathf.Abs(ey.y) + Mathf.Abs(ez.y),
+                        Mathf.Abs(ex.z) + Mathf.Abs(ey.z) + Mathf.Abs(ez.z)
+                    ) * 2f;
+                }
+                else
+                {
+                    box.center = smr.sharedMesh.bounds.center;
+                    box.size = smr.sharedMesh.bounds.size;
+                }
             }
 
             if (!recurse) return;
@@ -384,7 +394,7 @@ namespace HangarGame.Prototype
             grp.transform.rotation = Quaternion.Euler(0f, 270f, 0f);
             if (jaeger == null) return;
 
-            GameObject egerPrefab = LoadPrefab("Assets/Prefabs/Eger/Eger.prefab");
+            GameObject egerPrefab = LoadPrefab(HangarDefinitions.JaegerPrefab);
             if (egerPrefab != null)
             {
                 GameObject egerObj = Instantiate(egerPrefab, grp.transform);
@@ -402,15 +412,10 @@ namespace HangarGame.Prototype
                 };
             }
 
-            jaeger.stageWorkbenchPrefabs = new[]
-            {
-                LoadPrefab("Assets/Prefabs/Eger/EgerHead.fbx"),
-                LoadPrefab("Assets/Prefabs/Eger/EgerLeftArm.fbx"),
-                LoadPrefab("Assets/Prefabs/Eger/EgerRightArm.fbx"),
-                LoadPrefab("Assets/Prefabs/Eger/EgerShield.fbx"),
-                LoadPrefab("Assets/Prefabs/Eger/EgerSpear.fbx")
-            };
-            jaeger.platePrefab = LoadPrefab("Assets/Prefabs/Eger/Plate.fbx");
+            jaeger.stageWorkbenchPrefabs = new GameObject[HangarDefinitions.JaegerStagePrefabs.Length];
+            for (int i = 0; i < HangarDefinitions.JaegerStagePrefabs.Length; i++)
+                jaeger.stageWorkbenchPrefabs[i] = LoadPrefab(HangarDefinitions.JaegerStagePrefabs[i]);
+            jaeger.platePrefab = LoadPrefab(HangarDefinitions.JaegerPlatePrefab);
             jaeger.RefreshVisualStages();
         }
 
@@ -423,7 +428,9 @@ namespace HangarGame.Prototype
             var wb = grp.AddComponent<RepairWorkbench>();
             wb.game = gm;
             wb.hangar = mgr;
-            wb.platePrefab = LoadPrefab("Assets/Prefabs/Eger/Plate.fbx");
+            wb.platePrefab = LoadPrefab(HangarDefinitions.JaegerPlatePrefab);
+            wb.repairAnimator = grp.AddComponent<HangarRepairAnimator>();
+            wb.repairAnimator.hangar = mgr;
 
             CreatePrimitive(grp.transform, PrimitiveType.Cube, "Tabletop", new Vector3(0f, 0.75f, 0f), new Vector3(2.4f, 0.12f, 1.1f), new Color(0.22f, 0.24f, 0.27f), true);
             CreatePrimitive(grp.transform, PrimitiveType.Cube, "Vice", new Vector3(-0.95f, 0.88f, 0f), new Vector3(0.25f, 0.2f, 0.3f), new Color(0.65f, 0.22f, 0.22f), true);
@@ -610,7 +617,7 @@ namespace HangarGame.Prototype
             UIBuilder.Label(baseCard.transform, "Lbl", "ПЕРИМЕТР БАЗЫ", new Vector2(0f, 1f), new Vector2(195f, -26f), new Vector2(360f, 32f), 23, UITheme.TextMuted, hiFont, FontStyle.Bold, TextAnchor.MiddleLeft);
             ui.txtBaseHp = UIBuilder.Label(baseCard.transform, "Txt_BaseHp", "100%", new Vector2(1f, 1f), new Vector2(-74f, -26f), new Vector2(116f, 36f), 29, UITheme.AccentGreen, hiFont, FontStyle.Bold, TextAnchor.MiddleRight);
             ui.barBaseHp = UIBuilder.BarFill(baseCard.transform, "Bar_BaseHp", new Vector2(0.5f, 0.5f), new Vector2(0f, 2f), new Vector2(564f, 20f), UITheme.BgRecessed, UITheme.AccentGreen);
-            ui.txtResources = UIBuilder.Label(baseCard.transform, "Txt_Resources", "Кредиты: 220   •   Сплав: 95", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(570f, 34f), 24, UITheme.AccentAmber, hiFont, FontStyle.Bold);
+            ui.txtResources = UIBuilder.Label(baseCard.transform, "Txt_Resources", "Кредиты: 220", new Vector2(0.5f, 0f), new Vector2(0f, 24f), new Vector2(570f, 34f), 24, UITheme.AccentAmber, hiFont, FontStyle.Bold);
 
             ui.txtJaegerHeader = UIBuilder.Label(bg.transform, "Txt_JaegerHeader", "ПРОЕКТ «ЕГЕРЬ»   0/5", new Vector2(0.5f, 1f), new Vector2(0f, -268f), new Vector2(600f, 42f), 28, UITheme.TextMain, hiFont, FontStyle.Bold);
 
@@ -651,7 +658,7 @@ namespace HangarGame.Prototype
             UIBuilder.Label(bg.transform, "Txt_Title", "ОРУЖЕЙНАЯ", new Vector2(0f, 1f), new Vector2(200f, -44f), new Vector2(360f, 46f), 34, UITheme.TextMain, hiFont, FontStyle.Bold, TextAnchor.MiddleLeft);
             ui.btnFocusMonitor = UIBuilder.Button(bg.transform, "Btn_FocusMonitor", "КРУПНЕЕ", new Vector2(1f, 1f), new Vector2(-108f, -44f), new Vector2(180f, 50f), UITheme.AccentTeal, null, 23, hiFont);
             ui.txtFocusBtn = ui.btnFocusMonitor.GetComponentInChildren<Text>();
-            ui.txtResources = UIBuilder.Label(bg.transform, "Txt_ArmoryResources", "Кредиты: 220   •   Сплав: 95", new Vector2(0.5f, 1f), new Vector2(0f, -104f), new Vector2(600f, 40f), 26, UITheme.AccentAmber, hiFont, FontStyle.Bold);
+            ui.txtResources = UIBuilder.Label(bg.transform, "Txt_ArmoryResources", "Кредиты: 220", new Vector2(0.5f, 1f), new Vector2(0f, -104f), new Vector2(600f, 40f), 26, UITheme.AccentAmber, hiFont, FontStyle.Bold);
 
             GameObject pMech = UIBuilder.Panel(bg.transform, "Panel_MechSelect", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 460f), new Vector2(608f, 896f), Color.clear);
             pMech.GetComponent<Image>().raycastTarget = false;
@@ -753,7 +760,7 @@ namespace HangarGame.Prototype
             hud.btnTurnRight = UIBuilder.Button(cObj.transform, "Btn_Right", "Пульт (E) ►", new Vector2(1f, 0.5f), new Vector2(-82f, 0f), new Vector2(138f, 50f), UITheme.BgHeader, null, 15, font);
 
             GameObject top = UIBuilder.Panel(cObj.transform, "TopBar", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -26f), new Vector2(860f, 40f), UITheme.BgHeader);
-            hud.txtResources = UIBuilder.Label(top.transform, "Txt_Res", "Кредиты: 220   |   Сплав: 95   |   База: 100%   |   Егерь: 0/5", new Vector2(0.5f, 0.5f), new Vector2(-70f, 0f), new Vector2(680f, 32f), 16, UITheme.TextMain, font, FontStyle.Bold);
+            hud.txtResources = UIBuilder.Label(top.transform, "Txt_Res", "Кредиты: 220   |   База: 100%   |   Егерь: 0/5", new Vector2(0.5f, 0.5f), new Vector2(-70f, 0f), new Vector2(680f, 32f), 16, UITheme.TextMain, font, FontStyle.Bold);
             hud.txtRoomIndicator = UIBuilder.Label(top.transform, "Txt_Room", "Ангар", new Vector2(1f, 0.5f), new Vector2(-80f, 0f), new Vector2(130f, 32f), 15, UITheme.AccentTeal, font, FontStyle.Bold, TextAnchor.MiddleRight);
 
             GameObject pnlMech = UIBuilder.Panel(cObj.transform, "MechSelectPanel", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 70f), new Vector2(780f, 46f), UITheme.BgHeader);

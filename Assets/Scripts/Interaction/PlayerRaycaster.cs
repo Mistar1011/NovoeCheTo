@@ -18,7 +18,9 @@ namespace HangarGame.Interaction
         private Camera cam;
         private IInteractable hovered;
         private IInteractable pressed;
+        private PointerEventData pointerData;
         private readonly List<RaycastResult> uiResults = new List<RaycastResult>();
+        private readonly RaycastHit[] hitBuffer = new RaycastHit[32];
 
         private void Awake()
         {
@@ -35,68 +37,86 @@ namespace HangarGame.Interaction
                 return;
             }
 
-            Vector2 mousePos = GameInput.PointerPos;
-            if (IsPointerOverHUD(mousePos))
+            if (GameInput.LeftDown)
             {
-                ClearHover();
-                if (!GameInput.LeftHeld) pressed = null;
-                return;
-            }
+                Vector2 mousePos = GameInput.PointerPos;
+                if (IsPointerOverHUD(mousePos))
+                {
+                    ClearHover();
+                    pressed = null;
+                    return;
+                }
 
-            IInteractable best = FindTarget(cam.ScreenPointToRay(mousePos));
-            if (best != hovered)
-            {
-                ClearHover();
-                hovered = best;
-                hovered?.OnHover(true);
-            }
+                IInteractable target = FindTarget(cam.ScreenPointToRay(mousePos));
+                if (target != hovered)
+                {
+                    ClearHover();
+                    hovered = target;
+                    hovered?.OnHover(true);
+                }
 
-            CurrentPrompt = hovered != null ? hovered.GetPrompt() : "";
-
-            if (GameInput.LeftDown && hovered != null)
-            {
-                pressed = hovered;
-                hovered.OnInteract();
+                CurrentPrompt = hovered != null ? hovered.GetPrompt() : "";
+                if (hovered != null)
+                {
+                    pressed = hovered;
+                    hovered.OnInteract();
+                }
             }
-            else if (GameInput.LeftHeld && pressed != null && pressed == hovered && pressed.CanInteract())
+            else if (GameInput.LeftHeld)
             {
-                pressed.OnInteractHold();
+                if (pressed != null && pressed.CanInteract())
+                    pressed.OnInteractHold();
             }
-            else if (!GameInput.LeftHeld)
+            else if (pressed != null || hovered != null)
             {
                 pressed = null;
+                ClearHover();
             }
         }
 
         private IInteractable FindTarget(Ray ray)
         {
-            return PickFirst(Physics.RaycastAll(ray, maxRayDistance))
-                ?? PickFirst(Physics.SphereCastAll(ray, sphereCastRadius, maxRayDistance));
+            int rayCount = Physics.RaycastNonAlloc(ray, hitBuffer, maxRayDistance);
+            IInteractable direct = PickFirst(hitBuffer, rayCount);
+            if (direct != null) return direct;
+
+            int sphereCount = Physics.SphereCastNonAlloc(ray, sphereCastRadius, hitBuffer, maxRayDistance);
+            return PickFirst(hitBuffer, sphereCount);
         }
 
-        private static IInteractable PickFirst(RaycastHit[] hits)
+        private static IInteractable PickFirst(RaycastHit[] hits, int count)
         {
-            if (hits == null || hits.Length == 0) return null;
-            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            if (count <= 0) return null;
+            if (count > 1)
+                Array.Sort(hits, 0, count, HitDistanceComparer.Instance);
 
-            foreach (var hit in hits)
+            for (int i = 0; i < count; i++)
             {
-                var target = hit.collider.GetComponentInParent<IInteractable>();
+                var col = hits[i].collider;
+                if (col == null) continue;
+                var target = col.GetComponentInParent<IInteractable>();
                 if (target != null && target.CanInteract()) return target;
             }
             return null;
         }
 
+        private sealed class HitDistanceComparer : IComparer<RaycastHit>
+        {
+            public static readonly HitDistanceComparer Instance = new HitDistanceComparer();
+            public int Compare(RaycastHit a, RaycastHit b) => a.distance.CompareTo(b.distance);
+        }
+
         private bool IsPointerOverHUD(Vector2 mousePos)
         {
             if (EventSystem.current == null) return false;
-            var ped = new PointerEventData(EventSystem.current) { position = mousePos };
+            pointerData ??= new PointerEventData(EventSystem.current);
+            pointerData.position = mousePos;
             uiResults.Clear();
-            EventSystem.current.RaycastAll(ped, uiResults);
+            EventSystem.current.RaycastAll(pointerData, uiResults);
 
-            foreach (var res in uiResults)
+            for (int i = 0; i < uiResults.Count; i++)
             {
-                var go = res.gameObject;
+                var go = uiResults[i].gameObject;
                 if (go.GetComponentInParent<Selectable>() != null) return true;
                 var canvas = go.GetComponentInParent<Canvas>();
                 var graphic = go.GetComponent<Graphic>();
