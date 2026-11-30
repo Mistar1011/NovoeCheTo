@@ -130,6 +130,12 @@ namespace HangarGame.UI
                 if (GameInput.NextMech) hangar?.NextMech();
             }
 
+            if (game != null && game.sfx != null && game.sfx.IsIntroPlaying && GameInput.SkipBriefing)
+            {
+                game.sfx.StopIntroVoice();
+                SetPrompt(raycaster != null ? raycaster.CurrentPrompt : "");
+            }
+
             if (overridePromptTimer > 0f)
             {
                 overridePromptTimer -= Time.deltaTime;
@@ -137,6 +143,15 @@ namespace HangarGame.UI
                 {
                     overridePrompt = null;
                     SetPrompt(raycaster != null ? raycaster.CurrentPrompt : "");
+                }
+            }
+            else if (game != null && game.sfx != null && game.sfx.IsIntroPlaying)
+            {
+                string sub = GetBriefingSubtitle(game.sfx.IntroTime);
+                if (sub != lastPrompt)
+                {
+                    lastPrompt = sub;
+                    if (txtHoverPrompt != null) txtHoverPrompt.text = sub;
                 }
             }
             else
@@ -290,8 +305,18 @@ namespace HangarGame.UI
             if (btnRechargeBattery != null) btnRechargeBattery.gameObject.SetActive(!fullEnergy);
         }
 
-        private void ShowVictory() => ShowEndPanel("Проект «Егерь» завершён", "Егерь собран и готов к выходу из ангара.");
-        private void ShowDefeat() => ShowEndPanel("База разрушена", "Противник прорвал периметр обороны.");
+        private static string GetBriefingSubtitle(float t)
+        {
+            if (t < 8f) return "Надя [Радио]: Приём! Спереди радар — выставляй и направляй роботов. (M — пропустить)";
+            if (t < 24f) return "Надя [Радио]: Сзади мастерская (Q / E) — кликай по частям меха для ремонта. (M — пропустить)";
+            if (t < 39f) return "Надя [Радио]: Следи за звуками тревоги, щитами и зарядом батарей роботов. (M — пропустить)";
+            if (t < 47f) return "Надя [Радио]: Главная задача — собрать Егеря для победы над главным врагом. (M — пропустить)";
+            if (t < 58f) return "Надя [Радио]: Экран справа (Tab) — магазин улучшений за кредиты с боёв. (M — пропустить)";
+            return "Надя [Радио]: Всё рассказала. Сообщу, когда враги подойдут к базе! (M — пропустить)";
+        }
+
+        private void ShowVictory() => ShowEndPanel("Победа! Кайдзю повержен", !string.IsNullOrEmpty(game?.EndGameReason) ? game.EndGameReason : "Егерь и база выстояли.");
+        private void ShowDefeat() => ShowEndPanel("Поражение", !string.IsNullOrEmpty(game?.EndGameReason) ? game.EndGameReason : "Противник прорвал периметр обороны.");
 
         private void ShowEndPanel(string title, string sub)
         {

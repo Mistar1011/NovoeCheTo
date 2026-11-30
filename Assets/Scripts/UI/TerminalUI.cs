@@ -20,6 +20,7 @@ namespace HangarGame.UI
             public Image mainBg;
             public Image hpFill;
             public Image energyFill;
+            public Image avatar;
             public Text title;
             public Text stats;
         }
@@ -54,6 +55,13 @@ namespace HangarGame.UI
         private readonly List<MarkerView> mechPool = new List<MarkerView>();
         private readonly List<MarkerView> enemyPool = new List<MarkerView>();
         private MarkerView baseMarker;
+        private MarkerView jaegerMarker;
+        private GameObject bossHudRoot;
+        private Image bossHpFill;
+        private Text bossHudLabel;
+        private Button btnSelectJaeger;
+        private Button btnJaegerShield;
+        private Text txtJaegerShield;
         private float refreshTimer;
         private bool hasStarted;
 
@@ -210,7 +218,9 @@ namespace HangarGame.UI
             if (dispatch == null || hangar == null) return;
 
             Vector2 mapPos = UIToRadar(pos);
-            MechUnit selected = dispatch.SelectedMechId >= 0 ? hangar.GetMechById(dispatch.SelectedMechId) : null;
+            MechUnit selected = dispatch.SelectedMechId == DispatchSystem.JaegerUnitId
+                ? dispatch.JaegerAlly
+                : (dispatch.SelectedMechId >= 0 ? hangar.GetMechById(dispatch.SelectedMechId) : null);
 
             if (selected != null && dispatch.IsDeployMode && !selected.isDeployed)
             {
@@ -218,8 +228,8 @@ namespace HangarGame.UI
                 return;
             }
 
-            // Allow switching to another deployed mech on the radar even when one is already selected.
-            var nearby = dispatch.GetClosestMech(mapPos, 60f);
+            // Allow switching to another deployed mech (including Егерь) on the radar even when one is already selected.
+            var nearby = dispatch.GetClosestMech(mapPos, 72f);
             if (nearby != null && (selected == null || nearby.id != selected.id || !selected.isDeployed))
             {
                 dispatch.SelectedMechId = nearby.id;
@@ -241,12 +251,22 @@ namespace HangarGame.UI
 
             if (txtRadarTitle != null)
             {
+                var boss = dispatch.ActiveBoss;
                 int enemies = dispatch.Enemies.Count;
                 float baseHp = game != null ? game.BaseHp : 100f;
-                txtRadarTitle.text = enemies > 0
-                    ? $"РАДАР ОБОРОНЫ   •   УГРОЗ: {enemies}   •   БАЗА: {baseHp:F0}%"
-                    : $"РАДАР ОБОРОНЫ   •   ПЕРИМЕТР ЧИСТ   •   БАЗА: {baseHp:F0}%";
-                txtRadarTitle.color = enemies > 0 ? UITheme.AccentAmber : UITheme.TextMain;
+                if (boss != null)
+                {
+                    float jHp = dispatch.JaegerAlly != null ? dispatch.JaegerAlly.HpPercent : 0f;
+                    txtRadarTitle.text = $"БОСС-ФАЙТ  •  Кайдзю {boss.hp:F0}/{boss.maxHp:F0}  •  Егерь {jHp:F0}%";
+                    txtRadarTitle.color = UITheme.AccentRed;
+                }
+                else
+                {
+                    txtRadarTitle.text = enemies > 0
+                        ? $"РАДАР ОБОРОНЫ   •   УГРОЗ: {enemies}   •   БАЗА: {baseHp:F0}%"
+                        : $"РАДАР ОБОРОНЫ   •   ПЕРИМЕТР ЧИСТ   •   БАЗА: {baseHp:F0}%";
+                    txtRadarTitle.color = enemies > 0 ? UITheme.AccentAmber : UITheme.TextMain;
+                }
             }
 
             if (txtJaegerInfo != null && jaeger != null)
@@ -295,6 +315,9 @@ namespace HangarGame.UI
                     if (slot.mainBtn != null) slot.mainBtn.gameObject.SetActive(false);
                     continue;
                 }
+
+                if (slot.avatar != null)
+                    slot.avatar.enabled = slot.avatar.sprite != null;
 
                 var m = hangar.Mechs[i];
                 bool selected = dispatch.SelectedMechId == m.id;
@@ -369,6 +392,29 @@ namespace HangarGame.UI
             }
             baseMarker.rt.anchoredPosition = RadarToUI(dispatch.BasePosition);
 
+            if (jaegerMarker.root == null)
+            {
+                GameObject go = UIBuilder.Panel(markerContainer, "JaegerFieldMarker", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(108f, 36f), UITheme.AccentAmber, UITheme.TextMain);
+                go.GetComponent<Image>().raycastTarget = false;
+                Text lbl = UIBuilder.Label(go.transform, "Txt", "ЕГЕРЬ", new Vector2(0.5f, 0.5f), new Vector2(0f, 5f), new Vector2(100f, 18f), 12, UITheme.TextMain, null, FontStyle.Bold);
+                Image fill = UIBuilder.BarFill(go.transform, "Hp", new Vector2(0.5f, 0f), new Vector2(0f, 4f), new Vector2(96f, 5f), UITheme.BgRecessed, UITheme.AccentGreen);
+                jaegerMarker = new MarkerView { root = go, rt = go.GetComponent<RectTransform>(), bg = go.GetComponent<Image>(), fill = fill, label = lbl };
+            }
+
+            bool showJaeger = dispatch.JaegerAlly != null && dispatch.JaegerAlly.isDeployed;
+            jaegerMarker.root.SetActive(showJaeger);
+            if (showJaeger)
+            {
+                var j = dispatch.JaegerAlly;
+                jaegerMarker.rt.anchoredPosition = RadarToUI(j.battlefieldPos);
+                bool jSel = dispatch.SelectedMechId == DispatchSystem.JaegerUnitId;
+                jaegerMarker.bg.color = j.isShieldActive ? UITheme.AccentAmber : (jSel ? UITheme.AccentTeal : UITheme.AccentGreen);
+                jaegerMarker.label.text = j.isShieldActive ? "ЕГЕРЬ [ЩИТ]" : "ЕГЕРЬ";
+                UIBuilder.SetBar(jaegerMarker.fill, j.maxHp > 0f ? j.currentHp / j.maxHp : 1f);
+            }
+
+            UpdateBossBanner();
+
             int mechIdx = 0;
             if (hangar != null)
             {
@@ -392,10 +438,55 @@ namespace HangarGame.UI
                 var view = GetOrCreateMarker(enemyPool, i, false);
                 view.root.SetActive(true);
                 view.rt.anchoredPosition = RadarToUI(e.position);
-                view.label.text = $"{e.name}\n{e.hp:F0}  •  {e.weakAgainst.ToRu()}";
+                view.rt.sizeDelta = e.isBoss ? new Vector2(182f, 44f) : new Vector2(124f, 34f);
+                view.bg.color = e.isBoss ? new Color(0.55f, 0.08f, 0.12f, 0.98f) : new Color(0.28f, 0.08f, 0.09f, 0.96f);
+                view.label.text = e.isBoss ? $"{e.name}\n{e.hp:F0}/{e.maxHp:F0}" : $"{e.name}\n{e.hp:F0}  •  {e.weakAgainst.ToRu()}";
                 UIBuilder.SetBar(view.fill, e.maxHp > 0f ? e.hp / e.maxHp : 1f);
             }
             for (int i = enemyCount; i < enemyPool.Count; i++) enemyPool[i].root.SetActive(false);
+        }
+
+        private void UpdateBossBanner()
+        {
+            if (radarArea == null) return;
+            bool active = dispatch != null && dispatch.IsBossFightActive && dispatch.ActiveBoss != null;
+            if (!active)
+            {
+                if (bossHudRoot != null) bossHudRoot.SetActive(false);
+                return;
+            }
+
+            if (bossHudRoot == null)
+            {
+                Font f = UIBuilder.GetFont(13);
+                bossHudRoot = UIBuilder.Panel(radarArea, "BossFightBanner", new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(1140f, 38f), new Color(0.14f, 0.06f, 0.08f, 0.92f), UITheme.AccentRed);
+                bossHudLabel = UIBuilder.Label(bossHudRoot.transform, "Txt_Boss", "КАЙДЗЮ", new Vector2(0f, 0.5f), new Vector2(190f, 0f), new Vector2(360f, 26f), 14, UITheme.AccentAmber, f, FontStyle.Bold, TextAnchor.MiddleLeft);
+                bossHpFill = UIBuilder.BarFill(bossHudRoot.transform, "Bar_BossHp", new Vector2(0.5f, 0.5f), new Vector2(-10f, 0f), new Vector2(400f, 12f), UITheme.BgRecessed, UITheme.AccentRed);
+                btnSelectJaeger = UIBuilder.Button(bossHudRoot.transform, "Btn_SelJaeger", "Вести Егеря", new Vector2(1f, 0.5f), new Vector2(-190f, 0f), new Vector2(150f, 26f), UITheme.AccentTeal, null, 13, f);
+                btnSelectJaeger.onClick.AddListener(() =>
+                {
+                    if (dispatch?.JaegerAlly != null)
+                    {
+                        dispatch.SelectedMechId = DispatchSystem.JaegerUnitId;
+                        dispatch.IsDeployMode = false;
+                        game?.PlaySfx(Sfx.Click);
+                        Refresh();
+                    }
+                });
+                btnJaegerShield = UIBuilder.Button(bossHudRoot.transform, "Btn_JShield", "Щит Егеря", new Vector2(1f, 0.5f), new Vector2(-56f, 0f), new Vector2(104f, 26f), UITheme.AccentAmber, null, 13, f);
+                btnJaegerShield.onClick.AddListener(() => dispatch?.ToggleMechShield(DispatchSystem.JaegerUnitId));
+                txtJaegerShield = btnJaegerShield.GetComponentInChildren<Text>();
+            }
+
+            bossHudRoot.SetActive(true);
+            var boss = dispatch.ActiveBoss;
+            var j = dispatch.JaegerAlly;
+            float jHpPct = j != null && j.maxHp > 0f ? (j.currentHp / j.maxHp) * 100f : 0f;
+            float jEn = j != null ? j.currentEnergy : 0f;
+            bossHudLabel.text = $"КАЙДЗЮ {boss.hp:F0}/{boss.maxHp:F0}  •  ЕГЕРЬ {jHpPct:F0}% (Эн {jEn:F0}%)";
+            UIBuilder.SetBar(bossHpFill, boss.maxHp > 0f ? boss.hp / boss.maxHp : 0f);
+            if (txtJaegerShield != null && j != null)
+                txtJaegerShield.text = j.isShieldActive ? "Щит: ВКЛ" : "Щит";
         }
 
         private MarkerView GetOrCreateMarker(List<MarkerView> pool, int idx, bool isMech)

@@ -16,7 +16,7 @@ namespace HangarGame.Mechs
         public float enterDuration = 1.0f;
         public float verticalLiftOffset = 0.9f;
         public float bayVerticalLiftOffset = 9.5f;
-        public bool startFirstMechDamaged = true;
+        public bool startFirstMechDamaged = false;
         [Range(0.3f, 1f)] public float firstMechStartHpRatio = 0.58f;
 
         public int CurrentIndex { get; private set; }
@@ -81,6 +81,10 @@ namespace HangarGame.Mechs
             {
                 Mechs[0].SyncPartsFromHp(firstMechStartHpRatio);
                 Mechs[0].currentEnergy = 75f;
+            }
+            else if (Mechs.Count > 0 && Mechs[0] != null)
+            {
+                Mechs[0].currentEnergy = 100f;
             }
             if (Mechs.Count > 1 && Mechs[1] != null) Mechs[1].currentEnergy = 85f;
             if (Mechs.Count > 2 && Mechs[2] != null) Mechs[2].currentEnergy = 55f;

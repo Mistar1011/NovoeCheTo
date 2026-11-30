@@ -31,9 +31,10 @@ namespace HangarGame.Core
         public int Credits { get; private set; }
         public float BaseHp { get; private set; }
         public float JaegerProgress { get; private set; }
-        public RoomView CurrentView { get; private set; } = RoomView.Hangar;
+        public RoomView CurrentView { get; private set; } = RoomView.DispatchConsole;
         public bool IsGameWon { get; private set; }
         public bool IsGameLost { get; private set; }
+        public string EndGameReason { get; private set; }
 
         public event Action<int> OnResourcesChanged;
         public event Action<float, float> OnBaseHpChanged;
@@ -117,18 +118,24 @@ namespace HangarGame.Core
                 BaseHp = Mathf.Max(0f, BaseHp - Mathf.Max(0f, baseDamage));
                 OnBaseHpChanged?.Invoke(BaseHp, maxBaseHp);
                 if (BaseHp <= 0f)
-                {
-                    IsGameLost = true;
-                    OnGameLost?.Invoke();
-                }
+                    TriggerDefeat("Противник прорвал периметр обороны.");
             }
 
             return lostCredits;
         }
 
-        public void TriggerVictory()
+        public void TriggerDefeat(string reason = "Противник прорвал периметр обороны.")
         {
             if (IsGameWon || IsGameLost) return;
+            EndGameReason = reason;
+            IsGameLost = true;
+            OnGameLost?.Invoke();
+        }
+
+        public void TriggerVictory(string reason = "Финальный враг повержен. База спасена.")
+        {
+            if (IsGameWon || IsGameLost) return;
+            EndGameReason = reason;
             IsGameWon = true;
             OnGameWon?.Invoke();
         }

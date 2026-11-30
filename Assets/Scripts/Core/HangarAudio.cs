@@ -36,10 +36,17 @@ namespace HangarGame.Core
     {
         [SerializeField] private AudioSource sfxSource;
         [SerializeField] private AudioSource ambientSource;
+        [SerializeField] private AudioSource voiceSource;
         [SerializeField, Range(0f, 1f)] private float sfxVolume = 0.85f;
         [SerializeField, Range(0f, 1f)] private float ambientVolume = 0.35f;
+        [SerializeField, Range(0f, 1f)] private float voiceVolume = 0.95f;
         [SerializeField] private AudioClip ambientClip;
+        [SerializeField] private AudioClip introVoiceClip;
         [SerializeField] private List<SfxClipEntry> clips = new List<SfxClipEntry>();
+
+        public bool IsIntroPlaying => voiceSource != null && voiceSource.isPlaying;
+        public float IntroTime => voiceSource != null ? voiceSource.time : 0f;
+        public float IntroDuration => introVoiceClip != null ? introVoiceClip.length : 0f;
 
         private readonly Dictionary<Sfx, AudioClip> clipMap = new Dictionary<Sfx, AudioClip>();
         private AudioClip clickTone;
@@ -54,6 +61,15 @@ namespace HangarGame.Core
                 ambientSource.loop = true;
                 ambientSource.playOnAwake = false;
             }
+            if (voiceSource == null)
+            {
+                voiceSource = gameObject.AddComponent<AudioSource>();
+                voiceSource.loop = false;
+                voiceSource.playOnAwake = false;
+                voiceSource.spatialBlend = 0f;
+            }
+            if (introVoiceClip == null)
+                introVoiceClip = Resources.Load<AudioClip>("Audio/NadiaIntro");
 
             foreach (var entry in clips)
                 if (entry.clip != null) clipMap[entry.id] = entry.clip;
@@ -70,6 +86,28 @@ namespace HangarGame.Core
                 ambientSource.volume = ambientVolume;
                 ambientSource.Play();
             }
+
+            if (introVoiceClip != null && voiceSource != null)
+            {
+                voiceSource.clip = introVoiceClip;
+                voiceSource.volume = voiceVolume;
+                voiceSource.Play();
+            }
+        }
+
+        private void Update()
+        {
+            if (ambientSource != null && ambientSource.isPlaying)
+            {
+                float targetVol = IsIntroPlaying ? ambientVolume * 0.42f : ambientVolume;
+                ambientSource.volume = Mathf.Lerp(ambientSource.volume, targetVol, Time.deltaTime * 4f);
+            }
+        }
+
+        public void StopIntroVoice()
+        {
+            if (voiceSource != null && voiceSource.isPlaying)
+                voiceSource.Stop();
         }
 
         public void Play(Sfx id)

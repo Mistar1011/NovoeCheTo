@@ -59,9 +59,11 @@ namespace HangarGame.CameraControl
 
         private void Start()
         {
-            targetYaw = currentYaw = hangarView.yaw;
-            transform.position = hangarView.position;
-            transform.rotation = Quaternion.Euler(0f, hangarView.yaw, 0f);
+            RoomView initialView = game != null ? game.CurrentView : RoomView.DispatchConsole;
+            ViewAnchor anchor = initialView == RoomView.DispatchConsole ? dispatchView : hangarView;
+            targetYaw = currentYaw = anchor.yaw;
+            transform.position = anchor.position;
+            transform.rotation = Quaternion.Euler(0f, anchor.yaw, 0f);
 
             if (game != null)
                 game.OnViewChanged += HandleViewChanged;

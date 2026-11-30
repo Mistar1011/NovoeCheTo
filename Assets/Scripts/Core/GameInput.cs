@@ -16,7 +16,7 @@ namespace HangarGame.Core
             { KeyCode.A, Key.A }, { KeyCode.D, Key.D },
             { KeyCode.LeftArrow, Key.LeftArrow }, { KeyCode.RightArrow, Key.RightArrow },
             { KeyCode.UpArrow, Key.UpArrow }, { KeyCode.DownArrow, Key.DownArrow },
-            { KeyCode.Tab, Key.Tab }, { KeyCode.I, Key.I },
+            { KeyCode.Tab, Key.Tab }, { KeyCode.I, Key.I }, { KeyCode.M, Key.M },
             { KeyCode.Escape, Key.Escape }, { KeyCode.Space, Key.Space }
         };
 #endif
@@ -98,6 +98,7 @@ namespace HangarGame.Core
         public static bool PrevMech => Pressed(KeyCode.A) || Pressed(KeyCode.LeftArrow);
         public static bool NextMech => Pressed(KeyCode.D) || Pressed(KeyCode.RightArrow);
         public static bool FocusArmory => Pressed(KeyCode.Tab) || Pressed(KeyCode.I);
+        public static bool SkipBriefing => Pressed(KeyCode.M);
         public static bool Confirm => Pressed(KeyCode.Space);
         public static bool Cancel => Pressed(KeyCode.Escape);
 

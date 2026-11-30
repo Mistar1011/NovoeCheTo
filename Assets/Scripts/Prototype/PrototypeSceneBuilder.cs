@@ -569,16 +569,35 @@ namespace HangarGame.Prototype
             mRt.sizeDelta = Vector2.zero;
             ui.markerContainer = markers.transform;
 
+            Sprite guardAvatar = LoadSprite("Assets/Sprites/UI/MechAvatar_Guard.png");
             float[] xOff = { -404f, 0f, 404f };
             for (int i = 0; i < 3; i++)
             {
                 GameObject slot = UIBuilder.Panel(bg.transform, $"SlotRoot_{i}", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(xOff[i], 102f), new Vector2(384f, 114f), UITheme.BgCard);
-                Button mainBtn = UIBuilder.Button(slot.transform, $"Btn_MechSlot_{i}", $"Мех {i + 1}", new Vector2(0.5f, 1f), new Vector2(0f, -24f), new Vector2(372f, 40f), UITheme.BgHeader, null, 16, font);
-                Image hpFill = UIBuilder.BarFill(slot.transform, "Bar_Hp", new Vector2(0.5f, 1f), new Vector2(-94f, -52f), new Vector2(176f, 8f), UITheme.BgRecessed, UITheme.AccentGreen);
-                Image enFill = UIBuilder.BarFill(slot.transform, "Bar_En", new Vector2(0.5f, 1f), new Vector2(94f, -52f), new Vector2(176f, 8f), UITheme.BgRecessed, UITheme.AccentTeal);
-                Text statsTxt = UIBuilder.Label(slot.transform, "Txt_Stats", "ХП 100%     ЭН 100%", new Vector2(0.5f, 1f), new Vector2(0f, -70f), new Vector2(368f, 22f), 15, UITheme.TextMain, font);
-                Button shieldBtn = UIBuilder.Button(slot.transform, $"Btn_Shield_{i}", "Щит", new Vector2(0f, 0f), new Vector2(98f, 18f), new Vector2(176f, 26f), UITheme.AccentTeal, null, 14, font);
-                Button recallBtn = UIBuilder.Button(slot.transform, $"Btn_Recall_{i}", "На базу", new Vector2(1f, 0f), new Vector2(-98f, 18f), new Vector2(176f, 26f), UITheme.AccentRed, null, 14, font);
+                bool hasAvatar = i == 0 && guardAvatar != null;
+                Image avatarImg = null;
+                if (hasAvatar)
+                {
+                    GameObject avBg = UIBuilder.Panel(slot.transform, "AvatarBg", new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(48f, 0f), new Vector2(76f, 76f), UITheme.BgRecessed, UITheme.Border);
+                    var avGo = new GameObject("Avatar");
+                    avGo.transform.SetParent(avBg.transform, false);
+                    var avRt = avGo.AddComponent<RectTransform>();
+                    avRt.sizeDelta = new Vector2(68f, 68f);
+                    avatarImg = avGo.AddComponent<Image>();
+                    avatarImg.sprite = guardAvatar;
+                    avatarImg.preserveAspect = true;
+                    avatarImg.raycastTarget = false;
+                }
+
+                float rightShift = hasAvatar ? 42f : 0f;
+                float colW = hasAvatar ? 280f : 372f;
+                float halfColW = hasAvatar ? 134f : 176f;
+                Button mainBtn = UIBuilder.Button(slot.transform, $"Btn_MechSlot_{i}", $"Мех {i + 1}", new Vector2(0.5f, 1f), new Vector2(rightShift, -24f), new Vector2(colW, 40f), UITheme.BgHeader, null, 15, font);
+                Image hpFill = UIBuilder.BarFill(slot.transform, "Bar_Hp", new Vector2(0.5f, 1f), new Vector2(rightShift - halfColW * 0.5f - 4f, -52f), new Vector2(halfColW, 8f), UITheme.BgRecessed, UITheme.AccentGreen);
+                Image enFill = UIBuilder.BarFill(slot.transform, "Bar_En", new Vector2(0.5f, 1f), new Vector2(rightShift + halfColW * 0.5f + 4f, -52f), new Vector2(halfColW, 8f), UITheme.BgRecessed, UITheme.AccentTeal);
+                Text statsTxt = UIBuilder.Label(slot.transform, "Txt_Stats", "ХП 100%     ЭН 100%", new Vector2(0.5f, 1f), new Vector2(rightShift, -70f), new Vector2(colW - 4f, 22f), 14, UITheme.TextMain, font);
+                Button shieldBtn = UIBuilder.Button(slot.transform, $"Btn_Shield_{i}", "Щит", new Vector2(1f, 0f), new Vector2(hasAvatar ? -218f : -286f, 18f), new Vector2(halfColW, 26f), UITheme.AccentTeal, null, 14, font);
+                Button recallBtn = UIBuilder.Button(slot.transform, $"Btn_Recall_{i}", "На базу", new Vector2(1f, 0f), new Vector2(hasAvatar ? -76f : -98f, 18f), new Vector2(halfColW, 26f), UITheme.AccentRed, null, 14, font);
 
                 ui.slots[i] = new TerminalUI.MechSlotView
                 {
@@ -588,6 +607,7 @@ namespace HangarGame.Prototype
                     mainBg = mainBtn.GetComponent<Image>(),
                     hpFill = hpFill,
                     energyFill = enFill,
+                    avatar = avatarImg,
                     title = mainBtn.GetComponentInChildren<Text>(),
                     stats = statsTxt
                 };
@@ -794,6 +814,15 @@ namespace HangarGame.Prototype
         {
 #if UNITY_EDITOR
             return UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(path);
+#else
+            return null;
+#endif
+        }
+
+        private static Sprite LoadSprite(string path)
+        {
+#if UNITY_EDITOR
+            return UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path);
 #else
             return null;
 #endif

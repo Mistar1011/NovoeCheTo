@@ -1,6 +1,7 @@
 using System.Collections;
 using HangarGame.CameraControl;
 using HangarGame.Core;
+using HangarGame.Dispatch;
 using UnityEngine;
 
 namespace HangarGame.Repair
@@ -10,6 +11,7 @@ namespace HangarGame.Repair
         public GameManager game;
         public RepairWorkbench workbench;
         public RoomCamera roomCamera;
+        public DispatchSystem dispatch;
 
         public Transform[] stageVisualParts = new Transform[5];
         public GameObject[] stageWorkbenchPrefabs = new GameObject[5];
@@ -27,6 +29,7 @@ namespace HangarGame.Repair
             game ??= GetComponent<GameManager>() ?? FindAnyObjectByType<GameManager>();
             workbench ??= game?.workbench ?? FindAnyObjectByType<RepairWorkbench>();
             roomCamera ??= game?.roomCamera ?? FindAnyObjectByType<RoomCamera>();
+            dispatch ??= game?.dispatch ?? FindAnyObjectByType<DispatchSystem>();
         }
 
         private void Start()
@@ -83,8 +86,9 @@ namespace HangarGame.Repair
 
             if (IsComplete)
             {
-                game?.PlaySfx(Sfx.Victory);
-                game?.TriggerVictory();
+                dispatch?.StartJaegerBossFight();
+                game?.SwitchView(RoomView.DispatchConsole);
+                roomCamera?.Shake(0.45f, 0.2f);
             }
         }
 

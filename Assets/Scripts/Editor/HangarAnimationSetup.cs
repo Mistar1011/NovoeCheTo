@@ -16,6 +16,7 @@ namespace HangarGame.EditorTools
         private const string OutputFolder = "Assets/Resources/Animations";
 
         private const string HangarFbx = "Assets/Prefabs/Hangar/Hangar.fbx";
+        private const string Hook1Fbx = "Assets/Prefabs/Hangar/Hook 1.fbx";
         private const string WrenchLeftFbx = "Assets/Prefabs/Hangar/WrenchLeft.fbx";
         private const string WrenchRightFbx = "Assets/Prefabs/Hangar/WrenchRight.fbx";
         private const string HeadFbx = "Assets/Prefabs/Mech01/HeadLow02.fbx";
@@ -46,14 +47,12 @@ namespace HangarGame.EditorTools
 
             BuildController($"{OutputFolder}/HookController.controller", forceRebuild, new[]
             {
-                ("Connect_Head", FindClip(HangarFbx, "HookConnectingHead"), 1f),
-                ("Disconnect_Head", FindClip(HangarFbx, "HookConnectingHead"), -1f),
-                ("Connect_LeftArm", FindClip(HangarFbx, "HookConnectingLeftArm"), 1f),
-                ("Disconnect_LeftArm", FindClip(HangarFbx, "HookDisconnectingLeftArm"), 1f),
-                ("Attach_LeftArm", FindClip(HangarFbx, "HookDisconnectingLeftArm"), -1f),
-                ("Connect_RightArm", FindClip(HangarFbx, "HookConnectingRightArm"), 1f),
-                ("Disconnect_RightArm", FindClip(HangarFbx, "HookDisconectingRightArm", ".001"), 1f),
-                ("Attach_RightArm", FindClip(HangarFbx, "HookDisconectingRightArm", ".001"), -1f)
+                ("Connect_Head", FindClip(Hook1Fbx, "HookConnectingHead"), 1f),
+                ("Disconnect_Head", FindClip(Hook1Fbx, "HookDisconnectingHead"), 1f),
+                ("Connect_LeftArm", FindClip(Hook1Fbx, "HookConnectingLeftArm"), 1f),
+                ("Disconnect_LeftArm", FindClip(Hook1Fbx, "HookDisconnectingLeftArm"), 1f),
+                ("Connect_RightArm", FindClip(Hook1Fbx, "HookConnectingRightArm"), 1f),
+                ("Disconnect_RightArm", FindClip(Hook1Fbx, "HookDisconectingRightArm"), 1f)
             });
 
             BuildController($"{OutputFolder}/WrenchLeftController.controller", forceRebuild, new[]
@@ -145,6 +144,10 @@ namespace HangarGame.EditorTools
 
         private static Transform FindRealHook(Transform hangarRoot)
         {
+            Transform hook1 = hangarRoot.Find("Hook 1");
+            if (hook1 != null && hook1.GetComponentInChildren<SkinnedMeshRenderer>(true) != null)
+                return hook1;
+
             for (int i = 0; i < hangarRoot.childCount; i++)
             {
                 Transform ch = hangarRoot.GetChild(i);

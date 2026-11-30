@@ -24,6 +24,7 @@ namespace HangarGame.Repair
         [Header("Размещение детали")]
         public Vector3 tableRestOffset = new Vector3(0f, 0.94f, -0.02f);
         public float normalizedPartExtent = 0.86f;
+        public float normalizedJaegerExtent = 1.08f;
         public Vector3 initialEuler;
         public GameObject platePrefab;
 
@@ -215,7 +216,8 @@ namespace HangarGame.Repair
             Bounds b = ModelUtils.CalcBounds(target.gameObject, false);
             if (b.size.sqrMagnitude > 0.0001f)
             {
-                target.localScale *= normalizedPartExtent / b.size.magnitude;
+                float targetExtent = CurrentPart == null ? normalizedJaegerExtent : normalizedPartExtent;
+                target.localScale *= targetExtent / b.size.magnitude;
                 if (CurrentPart == null && b.size.y > Mathf.Max(b.size.x, b.size.z) * 2.2f)
                     target.localRotation = Quaternion.Euler(0f, 180f, -68f);
 
