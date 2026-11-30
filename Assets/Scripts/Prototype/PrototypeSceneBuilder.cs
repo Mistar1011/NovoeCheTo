@@ -457,16 +457,15 @@ namespace HangarGame.Prototype
             panel.transform.localPosition = new Vector3(0f, 0.82f, -0.45f);
             panel.transform.localRotation = Quaternion.Euler(-28f, 0f, 0f);
 
-            CreatePrimitive(panel.transform, PrimitiveType.Cube, "Panel_Tray", Vector3.zero, new Vector3(1.58f, 0.03f, 0.16f), new Color(0.10f, 0.13f, 0.17f), false);
+            CreatePrimitive(panel.transform, PrimitiveType.Cube, "Panel_Tray", Vector3.zero, new Vector3(1.38f, 0.03f, 0.16f), new Color(0.10f, 0.13f, 0.17f), false);
 
             Color btnBlue = new Color(0.20f, 0.36f, 0.54f);
-            AddBtn3D(panel.transform, -0.66f, WorkbenchButtonAction.RotateYawLeft, "< Y", "Повернуть влево", btnBlue, 0.14f, wb, gm);
-            AddBtn3D(panel.transform, -0.49f, WorkbenchButtonAction.RotateYawRight, "Y >", "Повернуть вправо", btnBlue, 0.14f, wb, gm);
-            AddBtn3D(panel.transform, -0.30f, WorkbenchButtonAction.RotatePitchUp, "^ P", "Наклон вверх", btnBlue, 0.14f, wb, gm);
-            AddBtn3D(panel.transform, -0.13f, WorkbenchButtonAction.RotatePitchDown, "P v", "Наклон вниз", btnBlue, 0.14f, wb, gm);
-            AddBtn3D(panel.transform,  0.08f, WorkbenchButtonAction.ResetRotation, "СБРОС", "Сбросить угол", new Color(0.32f, 0.37f, 0.44f), 0.18f, wb, gm);
-            AddBtn3D(panel.transform,  0.34f, WorkbenchButtonAction.FinishWork, "ГОТОВО", "Завершить ремонт [Пробел]", new Color(0.18f, 0.52f, 0.34f), 0.24f, wb, gm);
-            AddBtn3D(panel.transform,  0.62f, WorkbenchButtonAction.CancelWork, "ВЫХОД", "Вернуться в ангар [Esc]", new Color(0.62f, 0.22f, 0.22f), 0.22f, wb, gm);
+            AddBtn3D(panel.transform, -0.55f, WorkbenchButtonAction.RotateYawLeft, "< Y", "Повернуть влево", btnBlue, 0.14f, wb, gm);
+            AddBtn3D(panel.transform, -0.38f, WorkbenchButtonAction.RotateYawRight, "Y >", "Повернуть вправо", btnBlue, 0.14f, wb, gm);
+            AddBtn3D(panel.transform, -0.19f, WorkbenchButtonAction.RotatePitchUp, "^ P", "Наклон вверх", btnBlue, 0.14f, wb, gm);
+            AddBtn3D(panel.transform, -0.02f, WorkbenchButtonAction.RotatePitchDown, "P v", "Наклон вниз", btnBlue, 0.14f, wb, gm);
+            AddBtn3D(panel.transform,  0.21f, WorkbenchButtonAction.FinishWork, "ГОТОВО", "Завершить ремонт [Пробел]", new Color(0.18f, 0.52f, 0.34f), 0.24f, wb, gm);
+            AddBtn3D(panel.transform,  0.48f, WorkbenchButtonAction.CancelWork, "ВЫХОД", "Вернуться в ангар [Esc]", new Color(0.62f, 0.22f, 0.22f), 0.22f, wb, gm);
         }
 
         private static void AddBtn3D(Transform panel, float localX, WorkbenchButtonAction action, string text, string prompt, Color color, float width, RepairWorkbench wb, GameManager gm)

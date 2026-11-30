@@ -421,6 +421,18 @@ namespace HangarGame.Repair
             else StartWiresPhase();
         }
 
+        private static int[] ShuffledIndices(int count)
+        {
+            int[] arr = new int[count];
+            for (int i = 0; i < count; i++) arr[i] = i;
+            for (int i = count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                (arr[i], arr[j]) = (arr[j], arr[i]);
+            }
+            return arr;
+        }
+
         private void StartWiresPhase()
         {
             leftPins.Clear();
@@ -428,18 +440,27 @@ namespace HangarGame.Repair
             stepsRemaining = 3;
             SetStatus("Провода: 3");
 
+            int[] leftOrder = ShuffledIndices(3);
+            int[] rightOrder = ShuffledIndices(3);
+            // Guarantee at least one crossing so pairs are not all trivial straight lines
+            if (leftOrder[0] == rightOrder[0] && leftOrder[1] == rightOrder[1] && leftOrder[2] == rightOrder[2])
+            {
+                int shift = UnityEngine.Random.Range(1, 3);
+                rightOrder = new[] { leftOrder[shift % 3], leftOrder[(shift + 1) % 3], leftOrder[(shift + 2) % 3] };
+            }
+
             float xSpan = panelW * 0.34f, yStep = panelH * 0.34f;
             float snapRad = Mathf.Max(0.03f, pinScale * 1.8f);
             float margin = pinScale * 0.75f;
 
-            for (int i = 0; i < 3; i++)
+            for (int row = 0; row < 3; row++)
             {
-                int id = i;
-                float yL = yStep - i * yStep;
-                float yR = yStep - ((i + 1) % 3) * yStep;
+                float y = yStep - row * yStep;
+                int leftId = leftOrder[row];
+                int rightId = rightOrder[row];
 
-                Vector2 lXY = ClampToArmorAtY(-xSpan, yL, margin);
-                Vector2 rXY = ClampToArmorAtY(xSpan, yR, margin);
+                Vector2 lXY = ClampToArmorAtY(-xSpan, y, margin);
+                Vector2 rXY = ClampToArmorAtY(xSpan, y, margin);
                 if (rXY.x - lXY.x < pinScale * 2.4f)
                 {
                     float mid = (lXY.x + rXY.x) * 0.5f;
@@ -454,10 +475,10 @@ namespace HangarGame.Repair
                 Vector3 lPos = new Vector3(lXY.x, lXY.y, zL);
                 Vector3 rPos = new Vector3(rXY.x, rXY.y, zR);
 
-                leftPins[id] = lPos;
-                rightPins[id] = rPos;
-                CreatePin(lPos, ChannelColors[i], id, 0);
-                CreatePin(rPos, ChannelColors[i], id, 1);
+                leftPins[leftId] = lPos;
+                rightPins[rightId] = rPos;
+                CreatePin(lPos, ChannelColors[leftId], leftId, 0);
+                CreatePin(rPos, ChannelColors[rightId], rightId, 1);
             }
         }
 
@@ -548,36 +569,58 @@ namespace HangarGame.Repair
             stepsRemaining = 4;
             SetStatus("Платы: 4");
 
-            float sx = panelW * 0.27f, sy = panelH * 0.24f;
-            float slotW = Mathf.Clamp(panelW * 0.40f, 0.042f, 0.105f);
-            float slotH = Mathf.Clamp(panelH * 0.34f, 0.032f, 0.076f);
+            float slotW = Mathf.Clamp(panelW * 0.36f, 0.036f, 0.088f);
+            float slotH = Mathf.Clamp(panelH * 0.32f, 0.030f, 0.070f);
+            float sx = Mathf.Max(panelW * 0.28f, slotW * 0.68f);
+            float yTop = Mathf.Max(panelH * 0.24f, slotH * 0.68f);
+            float yBot = -Mathf.Max(panelH * 0.18f, slotH * 0.68f);
             float snapRad = Mathf.Max(0.035f, slotW * 0.7f);
 
-            Vector2[] rawXY =
+            Vector2[] rowPts =
             {
-                new Vector2(-sx,  sy),
-                new Vector2( sx,  sy),
-                new Vector2(-sx, -sy * 0.72f),
-                new Vector2( sx, -sy * 0.72f)
+                new Vector2(-sx, yTop),
+                new Vector2( sx, yTop),
+                new Vector2(-sx, yBot),
+                new Vector2( sx, yBot)
             };
+
+            float minRowGapX = slotW * 1.24f;
+            for (int r = 0; r < 2; r++)
+            {
+                int li = r * 2, ri = r * 2 + 1;
+                Vector2 lXY = isThinProfile ? rowPts[li] : ClampToArmorAtY(rowPts[li].x, rowPts[li].y, slotW * 0.42f);
+                Vector2 rXY = isThinProfile ? rowPts[ri] : ClampToArmorAtY(rowPts[ri].x, rowPts[ri].y, slotW * 0.42f);
+                if (rXY.x - lXY.x < minRowGapX)
+                {
+                    float midX = (lXY.x + rXY.x) * 0.5f;
+                    float halfGap = minRowGapX * 0.5f;
+                    lXY.x = midX - halfGap;
+                    rXY.x = midX + halfGap;
+                }
+                rowPts[li] = lXY;
+                rowPts[ri] = rXY;
+            }
 
             Vector3[] slotCoords = new Vector3[4];
             for (int i = 0; i < 4; i++)
             {
-                Vector2 xy = isThinProfile ? rawXY[i] : ClampToArmorAtY(rawXY[i].x, rawXY[i].y, slotW * 0.40f);
-                float z = Mathf.Max(0.006f, FrontSurfaceZAt(xy.x, xy.y, snapRad, 0.002f) + 0.008f);
-                slotCoords[i] = new Vector3(xy.x, xy.y, z);
+                float z = Mathf.Max(0.006f, FrontSurfaceZAt(rowPts[i].x, rowPts[i].y, snapRad, 0.002f) + 0.008f);
+                slotCoords[i] = new Vector3(rowPts[i].x, rowPts[i].y, z);
             }
 
-            int[] plateOrder = { 2, 0, 3, 1 };
+            int[] slotOrder = ShuffledIndices(4);
+            int[] plateOrder = ShuffledIndices(4);
+            if (plateOrder[0] == slotOrder[0] && plateOrder[1] == slotOrder[1] && plateOrder[2] == slotOrder[2] && plateOrder[3] == slotOrder[3])
+                (plateOrder[0], plateOrder[1]) = (plateOrder[1], plateOrder[0]);
+
             for (int i = 0; i < 4; i++)
             {
-                int slotId = i;
+                int slotId = slotOrder[i];
                 Color slotCol = ChannelColors[slotId];
-                GameObject slot = CreatePrimitive(PrimitiveType.Cube, $"Plate_Slot_{i}", hatchRoot.transform,
+                GameObject slot = CreatePrimitive(PrimitiveType.Cube, $"Plate_Slot_{slotId}", hatchRoot.transform,
                     slotCoords[i], new Vector3(slotW, slotH, 0.011f), slotCol * 0.55f, true, true, 0.25f);
                 var slotClk = slot.AddComponent<ClickableObject>();
-                slotClk.promptText = $"Разъем #{i + 1}";
+                slotClk.promptText = $"Разъем #{slotId + 1}";
                 Vector3 targetPos = slotCoords[i] + new Vector3(0f, 0f, 0.013f);
                 slotClk.onClick = () => OnPlateSlotClicked(slot, slotClk, slotId, targetPos, slotCol);
             }
@@ -600,6 +643,7 @@ namespace HangarGame.Repair
                 new Vector3(0f, -0.015f, -0.004f), new Vector3(traySpacing * 4.2f, 0.011f, 0.078f),
                 new Color(0.14f, 0.16f, 0.20f), false);
 
+            float trayPlateScale = Mathf.Clamp(0.088f / Mathf.Clamp(slotW * 1.05f, 0.042f, 0.088f), 1.0f, 1.65f);
             for (int i = 0; i < 4; i++)
             {
                 int plateId = plateOrder[i];
@@ -609,6 +653,7 @@ namespace HangarGame.Repair
                 GameObject plateObj = CreatePlateVisual(plateId, pCol, slotW);
                 plateObj.transform.SetParent(trayRoot.transform, false);
                 plateObj.transform.localPosition = trayPos;
+                plateObj.transform.localScale = Vector3.one * trayPlateScale;
                 spawned.Add(plateObj);
 
                 var clk = plateObj.AddComponent<ClickableObject>();
@@ -620,7 +665,7 @@ namespace HangarGame.Repair
         private GameObject CreatePlateVisual(int colorId, Color c, float slotWidth)
         {
             var holder = new GameObject($"Board_Plate_{colorId}");
-            float targetMag = Mathf.Clamp(Mathf.Max(0.088f, slotWidth * 1.45f), 0.085f, 0.115f);
+            float targetMag = Mathf.Clamp(slotWidth * 1.05f, 0.042f, 0.088f);
             if (platePrefab != null)
             {
                 var orient = new GameObject("Orient");
@@ -650,7 +695,7 @@ namespace HangarGame.Repair
                 CreatePrimitive(PrimitiveType.Cube, "Box", holder.transform, Vector3.zero, new Vector3(targetMag * 0.85f, targetMag * 0.56f, 0.014f), c, false, true, 0.35f);
             }
 
-            holder.AddComponent<BoxCollider>().size = new Vector3(Mathf.Max(0.085f, targetMag), Mathf.Max(0.06f, targetMag * 0.72f), 0.036f);
+            holder.AddComponent<BoxCollider>().size = new Vector3(Mathf.Max(0.065f, targetMag), Mathf.Max(0.048f, targetMag * 0.72f), 0.036f);
             return holder;
         }
 
@@ -702,8 +747,12 @@ namespace HangarGame.Repair
 
             inserted.transform.SetParent(hatchRoot.transform, true);
             inserted.transform.localRotation = Quaternion.identity;
-            if (Application.isPlaying) StartCoroutine(AnimatePlateInsert(inserted, targetPos));
-            else inserted.transform.localPosition = targetPos;
+            if (Application.isPlaying) StartCoroutine(AnimatePlateInsert(inserted, targetPos, Vector3.one));
+            else
+            {
+                inserted.transform.localPosition = targetPos;
+                inserted.transform.localScale = Vector3.one;
+            }
 
             stepsRemaining--;
             game?.PlaySfx(Sfx.Plate);
@@ -711,17 +760,24 @@ namespace HangarGame.Repair
             if (stepsRemaining <= 0) game?.PlaySfx(Sfx.Success);
         }
 
-        private static IEnumerator AnimatePlateInsert(GameObject plate, Vector3 endPos)
+        private static IEnumerator AnimatePlateInsert(GameObject plate, Vector3 endPos, Vector3 endScale)
         {
             Vector3 startPos = plate.transform.localPosition;
+            Vector3 startScale = plate.transform.localScale;
             float t = 0f;
             while (t < 0.2f && plate != null)
             {
                 t += Time.deltaTime;
-                plate.transform.localPosition = Vector3.Lerp(startPos, endPos, t / 0.2f);
+                float k = t / 0.2f;
+                plate.transform.localPosition = Vector3.Lerp(startPos, endPos, k);
+                plate.transform.localScale = Vector3.Lerp(startScale, endScale, k);
                 yield return null;
             }
-            if (plate != null) plate.transform.localPosition = endPos;
+            if (plate != null)
+            {
+                plate.transform.localPosition = endPos;
+                plate.transform.localScale = endScale;
+            }
         }
 
         public void Clear()
